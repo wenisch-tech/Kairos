@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class LiteLlmSyncServiceTest {
 
     private final LiteLlmSyncService service =
-            new LiteLlmSyncService(null, null, null, null, null, null, null, null, null, null);
+            new LiteLlmSyncService(null, null, null, null, null, null, null, null, null, null, null);
 
     @Test
     void parsesHealthyAndUnhealthyModels() throws Exception {

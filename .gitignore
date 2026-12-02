@@ -14,7 +14,7 @@ kairos.trace.db
 .project
 .vscode/mcp.json
 .vscode/settings.json
-
+.ada/
 node_modules/
 playwright-report/
 test-results/

@@ -59,6 +59,7 @@ public class DockerCheckService {
     private final ResourceStatusStreamService resourceStatusStreamService;
     private final OutageService outageService;
     private final ProxySettingsService proxySettingsService;
+    private final TrustedCertificateService trustedCertificateService;
     private final MetricsService metricsService;
     private final ApplicationTimeService applicationTimeService;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -567,6 +568,7 @@ public class DockerCheckService {
         if (skipTls) {
             return createInsecureHttpClient(builder);
         }
+        trustedCertificateService.applyTo(builder);
         return builder.build();
     }
 

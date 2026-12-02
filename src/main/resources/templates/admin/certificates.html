@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trusted Certificates - Kairos Admin</title>
+    <th:block th:replace="~{layout :: assets}"></th:block>
+    <th:block th:utext="${customHeadersHtml}"></th:block>
+</head>
+<body class="admin-page" x-data="{ navOpen: false }">
+<nav th:replace="~{admin/layout :: adminNavbar}"></nav>
+
+<div class="admin-shell">
+    <div class="admin-frame">
+        <aside th:replace="~{admin/layout :: adminSidebar}"></aside>
+        <div class="admin-content" id="main-content">
+            <th:block th:replace="~{layout :: feedback}"></th:block>
+
+            <h1 class="heading-md mb-1"><i class="me-2" data-icon="shield-check" aria-hidden="true"></i>Trusted Certificates</h1>
+            <p class="text-muted mb-6" style="font-size:.875rem">
+                Add root or intermediate CA certificates (PEM or DER) that Kairos should trust, in addition to the
+                built-in CAs, for HTTP/Docker checks, discovery sync and notifications. This lets you keep TLS
+                verification enabled for self-hosted services. Not used for OIDC (see <code>OIDC_IGNORE_TLS</code>).
+            </p>
+
+            <form th:action="@{/admin/certificates}" method="post" enctype="multipart/form-data">
+                <div class="ui-card mb-6">
+                    <div class="ui-card-header">Add certificate</div>
+                    <div class="ui-card-body">
+                        <div class="mb-4">
+                            <label for="certName" class="ui-form-label">Name (optional)</label>
+                            <input type="text" id="certName" name="name" class="ui-form-control" placeholder="Corporate Root CA">
+                        </div>
+                        <div class="mb-4">
+                            <label for="certFile" class="ui-form-label">Certificate file</label>
+                            <input type="file" id="certFile" name="file" class="ui-form-control" accept=".pem,.crt,.cer,.der">
+                        </div>
+                        <div class="mb-4">
+                            <label for="certPem" class="ui-form-label">Or paste PEM</label>
+                            <textarea id="certPem" name="pem" class="ui-form-control font-mono" rows="6"
+                                      placeholder="-----BEGIN CERTIFICATE-----"></textarea>
+                            <div class="ui-form-text">Bundles with several certificates are supported.</div>
+                        </div>
+                        <button type="submit" class="ui-btn ui-btn-primary"><i class="me-1" data-icon="upload" aria-hidden="true"></i>Add</button>
+                    </div>
+                </div>
+            </form>
+
+            <div class="ui-card">
+                <div class="ui-card-body p-0">
+                    <div th:if="${#lists.isEmpty(certificates)}" class="p-4 text-muted">No custom certificates configured.</div>
+                    <div class="ui-table-responsive"><table class="ui-table ui-table-hover mb-0" th:unless="${#lists.isEmpty(certificates)}">
+                        <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Subject</th>
+                            <th>Issuer</th>
+                            <th>Valid until</th>
+                            <th>SHA-256</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="cert : ${certificates}">
+                            <td th:text="${cert.name}">name</td>
+                            <td th:text="${cert.subject}">subject</td>
+                            <td th:text="${cert.issuer}">issuer</td>
+                            <td>
+                                <span th:text="${cert.notAfter != null} ? ${#temporals.format(cert.notAfter, 'yyyy-MM-dd')} : '-'">date</span>
+                                <span class="ui-badge tone-danger" th:if="${cert.notAfter != null and cert.notAfter.isBefore(now)}">expired</span>
+                                <span class="ui-badge tone-warning" th:if="${cert.notAfter != null and !cert.notAfter.isBefore(now) and cert.notAfter.isBefore(soon)}">expires soon</span>
+                            </td>
+                            <td><code style="font-size:.7rem;word-break:break-all" th:text="${cert.fingerprintSha256}">fp</code></td>
+                            <td>
+                                <form th:action="@{/admin/certificates/{id}/delete(id=${cert.id})}" method="post">
+                                    <button type="submit" class="ui-btn ui-btn-sm ui-btn-danger" title="Remove"><i data-icon="trash-2" aria-hidden="true"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</body>
+</html>

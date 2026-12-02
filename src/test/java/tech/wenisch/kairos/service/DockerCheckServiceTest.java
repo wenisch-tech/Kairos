@@ -47,6 +47,7 @@ class DockerCheckServiceTest {
                 resourceStatusStreamService,
                 outageService,
                 proxySettingsService,
+                null,
                 metricsService,
                 applicationTimeService
         );

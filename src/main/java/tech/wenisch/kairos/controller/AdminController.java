@@ -61,6 +61,7 @@ import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
 import tech.wenisch.kairos.service.AnnouncementService;
 import tech.wenisch.kairos.service.ApiKeyService;
 import tech.wenisch.kairos.service.AvailabilityFormattingService;
+import tech.wenisch.kairos.service.TrustedCertificateService;
 import tech.wenisch.kairos.service.ApplicationTimeService;
 import tech.wenisch.kairos.service.ApplicationVersionService;
 import tech.wenisch.kairos.service.CheckAuditService;
@@ -95,6 +96,7 @@ public class AdminController {
     private final ApplicationVersionService applicationVersionService;
     private final CustomHeaderService customHeaderService;
     private final ProxySettingsService proxySettingsService;
+    private final TrustedCertificateService trustedCertificateService;
     private final ResourceDiscoveryManagementService resourceDiscoveryManagementService;
     private final CheckAuditService checkAuditService;
     private final OutageService outageService;
@@ -145,6 +147,43 @@ public class AdminController {
         customHeaderService.saveSettings(content, applyToAdmin);
         redirectAttributes.addFlashAttribute("successMessage", "Custom header settings saved.");
         return "redirect:/admin/custom-headers";
+    }
+
+    @GetMapping("/certificates")
+    public String certificates(Model model) {
+        model.addAttribute("certificates", trustedCertificateService.list());
+        model.addAttribute("now", java.time.LocalDateTime.now());
+        model.addAttribute("soon", java.time.LocalDateTime.now().plusDays(30));
+        return "admin/certificates";
+    }
+
+    @PostMapping("/certificates")
+    public String addCertificates(
+            @RequestParam(value = "name", defaultValue = "") String name,
+            @RequestParam(value = "pem", defaultValue = "") String pem,
+            @RequestParam(value = "file", required = false) MultipartFile file,
+            RedirectAttributes redirectAttributes) {
+        try {
+            byte[] data;
+            if (file != null && !file.isEmpty()) {
+                data = file.getBytes();
+            } else {
+                data = pem.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            }
+            int added = trustedCertificateService.add(name, data);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    added == 0 ? "Certificate(s) already trusted." : added + " certificate(s) added.");
+        } catch (IllegalArgumentException | java.io.IOException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+        }
+        return "redirect:/admin/certificates";
+    }
+
+    @PostMapping("/certificates/{id}/delete")
+    public String deleteCertificate(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        trustedCertificateService.delete(id);
+        redirectAttributes.addFlashAttribute("successMessage", "Certificate removed.");
+        return "redirect:/admin/certificates";
     }
 
     @GetMapping("/proxy-config")

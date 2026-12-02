@@ -1,5 +1,6 @@
 package tech.wenisch.kairos.service;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
@@ -27,8 +28,20 @@ public class NotificationHttpClientFactory {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(15);
 
-    private final RestTemplate secure = create(false);
-    private final RestTemplate insecure = create(true);
+    private final TrustedCertificateService trustedCertificateService;
+    private final RestTemplate insecure = create(true, null);
+
+    private volatile RestTemplate secure;
+    private volatile Object secureKey;
+
+    public NotificationHttpClientFactory() {
+        this(null);
+    }
+
+    @Autowired
+    public NotificationHttpClientFactory(TrustedCertificateService trustedCertificateService) {
+        this.trustedCertificateService = trustedCertificateService;
+    }
 
     public boolean shouldIgnoreTls(NotificationProvider provider, MonitoredResource resource) {
         return Boolean.TRUE.equals(provider.getIgnoreTls()) || (resource != null && resource.isSkipTls());
@@ -39,10 +52,19 @@ public class NotificationHttpClientFactory {
     }
 
     public RestTemplate forProvider(NotificationProvider provider, MonitoredResource resource) {
-        return shouldIgnoreTls(provider, resource) ? insecure : secure;
+        return shouldIgnoreTls(provider, resource) ? insecure : secure();
     }
 
-    private static RestTemplate create(boolean ignoreTls) {
+    private synchronized RestTemplate secure() {
+        SSLContext context = trustedCertificateService == null ? null : trustedCertificateService.getSslContext();
+        if (secure == null || secureKey != context) {
+            secure = create(false, context);
+            secureKey = context;
+        }
+        return secure;
+    }
+
+    private static RestTemplate create(boolean ignoreTls, SSLContext customContext) {
         HttpClient.Builder builder = HttpClient.newBuilder()
                 .connectTimeout(TIMEOUT)
                 .followRedirects(HttpClient.Redirect.NORMAL);
@@ -61,6 +83,9 @@ public class NotificationHttpClientFactory {
             } catch (GeneralSecurityException ex) {
                 throw new IllegalStateException("Failed to initialize insecure HTTP client", ex);
             }
+        }
+        if (!ignoreTls && customContext != null) {
+            builder.sslContext(customContext);
         }
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(builder.build());
         factory.setReadTimeout(TIMEOUT);

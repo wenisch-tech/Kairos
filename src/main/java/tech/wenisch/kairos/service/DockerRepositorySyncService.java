@@ -56,6 +56,7 @@ public class DockerRepositorySyncService {
     private final DockerCheckService dockerCheckService;
     private final ResourceStatusStreamService resourceStatusStreamService;
     private final ProxySettingsService proxySettingsService;
+    private final TrustedCertificateService trustedCertificateService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -569,6 +570,7 @@ public class DockerRepositorySyncService {
         if (skipTls) {
             return createInsecureHttpClient(builder);
         }
+        trustedCertificateService.applyTo(builder);
         return builder.build();
     }
 

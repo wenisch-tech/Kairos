@@ -38,6 +38,9 @@ class HttpCheckServiceTest {
     private ProxySettingsService proxySettingsService;
 
     @Mock
+    private TrustedCertificateService trustedCertificateService;
+
+    @Mock
     private MetricsService metricsService;
 
     @Mock

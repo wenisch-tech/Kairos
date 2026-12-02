@@ -57,6 +57,7 @@ public class OpenshiftRouteSyncService {
     private final ResourceStatusStreamService resourceStatusStreamService;
     private final HttpCheckService httpCheckService;
     private final ProxySettingsService proxySettingsService;
+    private final TrustedCertificateService trustedCertificateService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -407,6 +408,7 @@ public class OpenshiftRouteSyncService {
         if (skipTls) {
             return createInsecureHttpClient(builder);
         }
+        trustedCertificateService.applyTo(builder);
         return builder.build();
     }
 

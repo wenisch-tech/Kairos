@@ -72,6 +72,7 @@ public class LiteLlmSyncService {
     private final ResourceStatusStreamService resourceStatusStreamService;
     private final ApplicationTimeService applicationTimeService;
     private final ProxySettingsService proxySettingsService;
+    private final TrustedCertificateService trustedCertificateService;
     private final TransactionTemplate transactionTemplate;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -415,6 +416,8 @@ public class LiteLlmSyncService {
             SSLParameters parameters = new SSLParameters();
             parameters.setEndpointIdentificationAlgorithm(null);
             builder.sslContext(sslContext).sslParameters(parameters);
+        } else {
+            trustedCertificateService.applyTo(builder);
         }
         return builder.build();
     }

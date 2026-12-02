@@ -53,7 +53,8 @@ class DockerRepositorySyncServiceTest {
                 resourceRepository,
                 dockerCheckService,
                 resourceStatusStreamService,
-                proxySettingsService
+                proxySettingsService,
+                org.mockito.Mockito.mock(TrustedCertificateService.class)
         );
     }
 

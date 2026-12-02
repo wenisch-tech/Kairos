@@ -50,6 +50,7 @@ public class HttpCheckService {
     private final ResourceStatusStreamService resourceStatusStreamService;
     private final OutageService outageService;
     private final ProxySettingsService proxySettingsService;
+    private final TrustedCertificateService trustedCertificateService;
     private final MetricsService metricsService;
     private final ApplicationTimeService applicationTimeService;
 
@@ -202,6 +203,7 @@ public class HttpCheckService {
         if (skipTls) {
             return createInsecureHttpClient(builder);
         }
+        trustedCertificateService.applyTo(builder);
         return builder.build();
     }
 
