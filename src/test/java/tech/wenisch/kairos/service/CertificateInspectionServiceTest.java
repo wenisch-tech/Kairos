@@ -138,7 +138,8 @@ class CertificateInspectionServiceTest {
         when(results.save(any())).thenAnswer(inv -> inv.getArgument(0));
         HttpCheckService httpCheckService = new HttpCheckService(results, mock(AuthService.class),
                 mock(ResourceStatusStreamService.class), mock(OutageService.class), mock(ProxySettingsService.class),
-                mock(TrustedCertificateService.class), mock(MetricsService.class), time, service);
+                mock(TrustedCertificateService.class), mock(MetricsService.class), time, service,
+                mock(FaviconService.class));
 
         assertThat(httpCheckService.check(target).getMessage()).contains("SSLHandshakeException");
         assertThat(stored.get()).isNotNull();

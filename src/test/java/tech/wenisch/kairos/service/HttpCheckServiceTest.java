@@ -49,6 +49,9 @@ class HttpCheckServiceTest {
     @Mock
     private CertificateInspectionService certificateInspectionService;
 
+    @Mock
+    private FaviconService faviconService;
+
     @InjectMocks
     private HttpCheckService httpCheckService;
 

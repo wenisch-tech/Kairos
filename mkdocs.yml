@@ -44,6 +44,7 @@ nav:
       - Custom Headers: custom-headers.md
       - Proxies: configuration-proxies.md
       - Certificate Details: certificates.md
+      - Favicons: favicons.md
       - Notifications:
           - Overview: notifications/index.md
           - Notification Providers: notifications/providers.md

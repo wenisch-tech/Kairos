@@ -101,6 +101,38 @@
             </div>
 
             <div class="ui-card mb-6">
+                <div class="ui-card-header"><i class="me-2" data-icon="globe" aria-hidden="true"></i>Favicons</div>
+                <div class="ui-card-body">
+                        <div class="ui-form-check ui-form-switch mb-4">
+                            <input class="ui-form-check-input" type="checkbox" id="faviconEnabled"
+                                   name="faviconEnabled" th:checked="${faviconEnabled}">
+                            <label class="ui-form-check-label" for="faviconEnabled">
+                                Show favicons of HTTPS resources
+                            </label>
+                            <div class="ui-form-text">Kairos fetches the favicon from each HTTPS target and shows it instead of the type icon. This causes additional requests to your targets.</div>
+                        </div>
+                        <div class="mb-4">
+                            <label for="faviconRefreshIntervalMinutes" class="ui-form-label">Favicon refresh interval (minutes)</label>
+                            <input type="number"
+                                   min="1"
+                                   class="ui-form-control"
+                                   id="faviconRefreshIntervalMinutes"
+                                   name="faviconRefreshIntervalMinutes"
+                                   th:value="${faviconRefreshIntervalMinutes}">
+                            <div class="ui-form-text">Default: 60. A favicon is fetched at most this often per resource, after a check.</div>
+                        </div>
+                        <div class="ui-form-check ui-form-switch mb-4">
+                            <input class="ui-form-check-input" type="checkbox" id="faviconFollowUrlVisibility"
+                                   name="faviconFollowUrlVisibility" th:checked="${faviconFollowUrlVisibility}">
+                            <label class="ui-form-check-label" for="faviconFollowUrlVisibility">
+                                Hide favicons when URLs are hidden
+                            </label>
+                            <div class="ui-form-text">By default everyone who can see a resource sees its favicon. When enabled, favicons follow the "Always display URL" rule.</div>
+                        </div>
+                </div>
+            </div>
+
+            <div class="ui-card mb-6">
                 <div class="ui-card-header"><i class="me-2" data-icon="zap" aria-hidden="true"></i>Instant Check</div>
                 <div class="ui-card-body">
                         <div class="ui-form-check ui-form-switch mb-4">

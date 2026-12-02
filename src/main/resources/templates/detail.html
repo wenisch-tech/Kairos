@@ -43,7 +43,7 @@
                     <h1 class="heading-lg mb-0 detail-title flex items-center gap-2">
                         <span data-role="status-dot" th:class="'status-dot me-1 status-' + ${vm.currentStatus}"></span>
                         <span class="ui-badge detail-type-badge inline-flex items-center gap-1">
-                            <i class="me-2" aria-hidden="true" th:attr="data-icon=${vm.resource.resourceType.name == 'HTTP'} ? 'globe' : (${vm.resource.resourceType.name == 'DOCKER'} ? 'box' : (${vm.resource.resourceType.name == 'TCP'} ? 'server' : 'boxes'))"></i>
+                            <th:block th:replace="~{fragments/resource-icon :: icon(${vm.resource})}"></th:block>
                             <span th:text="${vm.resource.resourceType}">TYPE</span>
                         </span>
                         <span th:text="${vm.resource.name}">Resource Name</span>

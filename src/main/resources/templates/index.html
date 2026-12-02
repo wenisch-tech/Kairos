@@ -192,7 +192,7 @@
                                    th:text="${resource.name}">Resource Name</a>
                                 <div class="resource-subline">
                                     <small class="resource-type inline-flex items-center gap-1">
-                                        <i class="me-2" aria-hidden="true" th:attr="data-icon=${resource.resourceType.name == 'HTTP'} ? 'globe' : (${resource.resourceType.name == 'DOCKER'} ? 'box' : (${resource.resourceType.name == 'TCP'} ? 'server' : 'boxes'))"></i>
+                                        <th:block th:replace="~{fragments/resource-icon :: icon(${resource})}"></th:block>
                                         <span th:text="${resource.resourceType}">TYPE</span>
                                     </small>
                                      <small th:if="${showResourceUrl}" class="text-muted ms-2 truncate inline-block" style="max-width:150px;"
@@ -237,7 +237,7 @@
                     <div class="resource-card-top mb-2">
                         <div class="resource-title-line">
                             <small class="resource-type inline-flex items-center gap-1">
-                                <i class="me-2" aria-hidden="true" th:attr="data-icon=${resource.resourceType.name == 'HTTP'} ? 'globe' : (${resource.resourceType.name == 'DOCKER'} ? 'box' : (${resource.resourceType.name == 'TCP'} ? 'server' : 'boxes'))"></i>
+                                <th:block th:replace="~{fragments/resource-icon :: icon(${resource})}"></th:block>
                                 <span th:text="${resource.resourceType}">TYPE</span>
                             </small>
                         </div>
@@ -306,7 +306,7 @@
                                            th:text="${resource.name}">Resource Name</a>
                                         <div class="resource-subline">
                                             <small class="resource-type inline-flex items-center gap-1">
-                                                <i class="me-2" aria-hidden="true" th:attr="data-icon=${resource.resourceType.name == 'HTTP'} ? 'globe' : (${resource.resourceType.name == 'DOCKER'} ? 'box' : (${resource.resourceType.name == 'TCP'} ? 'server' : 'boxes'))"></i>
+                                                <th:block th:replace="~{fragments/resource-icon :: icon(${resource})}"></th:block>
                                                 <span th:text="${resource.resourceType}">TYPE</span>
                                             </small>
                                               <small th:if="${showResourceUrl}" class="text-muted ms-2 truncate inline-block" style="max-width:150px;"
@@ -356,7 +356,7 @@
                             <div class="resource-card-top mb-2">
                                 <div class="resource-title-line">
                                     <small class="resource-type inline-flex items-center gap-1">
-                                        <i class="me-2" aria-hidden="true" th:attr="data-icon=${resource.resourceType.name == 'HTTP'} ? 'globe' : (${resource.resourceType.name == 'DOCKER'} ? 'box' : (${resource.resourceType.name == 'TCP'} ? 'server' : 'boxes'))"></i>
+                                        <th:block th:replace="~{fragments/resource-icon :: icon(${resource})}"></th:block>
                                         <span th:text="${resource.resourceType}">TYPE</span>
                                     </small>
                                 </div>

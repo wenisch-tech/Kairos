@@ -43,6 +43,7 @@ import tech.wenisch.kairos.entity.NotificationProvider;
 import tech.wenisch.kairos.entity.NotificationProviderType;
 import tech.wenisch.kairos.entity.NotificationScopeType;
 import tech.wenisch.kairos.entity.ResourceCertificate;
+import tech.wenisch.kairos.entity.ResourceFavicon;
 import tech.wenisch.kairos.entity.Outage;
 import tech.wenisch.kairos.entity.OutageNotificationRef;
 import tech.wenisch.kairos.entity.ProxyMode;
@@ -111,6 +112,7 @@ public class NativeRuntimeHintsConfig {
                 Outage.class,
                 OutageNotificationRef.class,
                 ResourceCertificate.class,
+                ResourceFavicon.class,
                 ResourceCertificate.ExpiryStage.class,
                 PageImpl.class,
                 ProxyMode.class,

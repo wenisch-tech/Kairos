@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -42,6 +44,7 @@ import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.entity.ResourceTypeConfig;
 import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
 import tech.wenisch.kairos.service.CertificateInspectionService;
+import tech.wenisch.kairos.service.FaviconService;
 import tech.wenisch.kairos.service.AnnouncementService;
 import tech.wenisch.kairos.service.AvailabilityFormattingService;
 import tech.wenisch.kairos.service.ApplicationTimeService;
@@ -71,6 +74,7 @@ public class HomeController {
     private final ApplicationTimeService applicationTimeService;
     private final AvailabilityFormattingService availabilityFormattingService;
     private final CertificateInspectionService certificateInspectionService;
+    private final FaviconService faviconService;
 
     @Value("${OIDC_ENABLED:false}")
     private boolean oidcEnabled;
@@ -127,6 +131,7 @@ public class HomeController {
         model.addAttribute("ungroupedResources", ungroupedResources);
         model.addAttribute("groupedResources", groupedResources);
         model.addAttribute("initialDashboardViewMode", initialDashboardViewMode);
+        addFaviconVersions(model, authentication);
         model.addAttribute("announcements", announcementService.findAllActiveForPublicView());
         model.addAttribute("allowPublicAdd", allowPublicAdd);
         model.addAttribute("allowResourceSubmit", allowResourceSubmit);
@@ -194,6 +199,7 @@ public class HomeController {
         model.addAttribute("group", group);
         model.addAttribute("totalResourceCount", groupResources.size());
         model.addAttribute("groupResources", groupResources);
+        addFaviconVersions(model, authentication);
         model.addAttribute("showResourceUrl", shouldShowResourceUrl(authentication));
         model.addAttribute("availabilityPercentageScale", availabilityFormattingService.getConfiguredDecimalPlaces());
         model.addAttribute("appVersion", applicationVersionService.getVersion());
@@ -445,6 +451,7 @@ public class HomeController {
                 );
 
             addCertificate(model, resource, authentication);
+            addFaviconVersions(model, authentication);
             model.addAttribute("vm", viewModel);
             model.addAttribute("uptime24h", uptime24h);
             model.addAttribute("uptime7d", uptime7d);
@@ -492,6 +499,36 @@ public class HomeController {
             model.addAttribute("certificateNotYetValid", certificateInspectionService.isNotYetValid(certificate));
             model.addAttribute("certificateDaysRemaining", certificateInspectionService.daysRemaining(certificate));
         });
+    }
+
+    @GetMapping("/resources/{id}/favicon")
+    public ResponseEntity<byte[]> favicon(@PathVariable Long id, Authentication authentication) {
+        if (!areFaviconsVisible(faviconService.getSettings(), authentication)) {
+            return ResponseEntity.notFound().build();
+        }
+        boolean authenticated = isAuthenticated(authentication);
+        return resourceService.findById(id)
+                .filter(resource -> isVisibleByGroupPolicy(resource, authenticated))
+                .flatMap(faviconService::findIcon)
+                .map(icon -> ResponseEntity.ok()
+                        .header(HttpHeaders.CONTENT_TYPE, icon.getContentType())
+                        .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
+                        .header("X-Content-Type-Options", "nosniff")
+                        // The file comes from a monitored host: an SVG opened directly must not run scripts.
+                        .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+                        .body(icon.getContent()))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    private boolean areFaviconsVisible(FaviconService.Settings settings, Authentication authentication) {
+        return settings.enabled()
+                && (!settings.followUrlVisibility() || shouldShowResourceUrl(authentication));
+    }
+
+    private void addFaviconVersions(Model model, Authentication authentication) {
+        model.addAttribute("faviconVersions", areFaviconsVisible(faviconService.getSettings(), authentication)
+                ? faviconService.findVersions()
+                : Map.of());
     }
 
     @GetMapping("/login")

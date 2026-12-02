@@ -38,6 +38,8 @@
 
 - **Certificate details and expiry warnings** - HTTPS checks record the server certificate (issuer, covered names, validity, fingerprint), show it on the resource detail page and can notify you before it expires
 
+- **Favicons** - HTTPS resources are shown with their own favicon, cached by Kairos and refreshed hourly by default (configurable, can be switched off)
+
 - **Authentication support** - per-resource-type Basic Auth credentials with wildcard URL pattern matching; HTTP checks send an `Authorization: Basic ...` header, Docker checks use credentials for registry API/token requests
 
 - **Outage tracking** - per-resource outage lifecycle from first failure streak to recovery streak, with active outage indicators and live "since" counters in dashboard/resource views

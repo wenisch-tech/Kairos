@@ -82,6 +82,15 @@ public class ResourceTypeConfig {
     private int availabilityPercentageDecimalPlaces = 2;
 
     @Builder.Default
+    private boolean faviconEnabled = true;
+
+    @Builder.Default
+    private int faviconRefreshIntervalMinutes = 60;
+
+    @Builder.Default
+    private boolean faviconFollowUrlVisibility = false;
+
+    @Builder.Default
     @Column(length = 100)
     private String timeZone = java.time.ZoneId.systemDefault().getId();
 

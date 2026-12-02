@@ -155,6 +155,7 @@
 .ui-grid.resource-cards-grid > * { grid-column:auto; }
 .resource-card { position:relative; cursor:pointer; height:100%; transition:border-color .15s; }
 .resource-card:hover { border-color:var(--accent); }
+.resource-favicon { width:16px; height:16px; object-fit:contain; flex:none; }
 .resource-card-top,.resource-title-line { display:flex; align-items:center; justify-content:space-between; gap:.5rem; min-width:0; }
 .resource-card .ui-card-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .resource-card .resource-subline { margin-top:.35rem; }

@@ -2,6 +2,7 @@ package tech.wenisch.kairos.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -25,6 +26,9 @@ import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.Outage;
 import tech.wenisch.kairos.entity.ResourceCertificate;
 import tech.wenisch.kairos.repository.ResourceCertificateRepository;
+import tech.wenisch.kairos.entity.ResourceFavicon;
+import tech.wenisch.kairos.repository.ResourceFaviconRepository;
+import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
 import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.repository.CheckResultRepository;
 import tech.wenisch.kairos.repository.MonitoredResourceRepository;
@@ -86,6 +90,67 @@ class ResourceDetailIntegrationTest {
         // The database cascade removes the certificate with its resource.
         resourceRepository.delete(resource);
         assertThat(certificateRepository.findByResourceId(resource.getId())).isEmpty();
+    }
+
+    @Autowired
+    private ResourceFaviconRepository faviconRepository;
+
+    @Autowired
+    private ResourceTypeConfigRepository configRepository;
+
+    @Test
+    void faviconIsShownAndServedAccordingToTheSettings() throws Exception {
+        String target = "https://icon.example.invalid";
+        MonitoredResource resource = resourceRepository.save(MonitoredResource.builder()
+                .name("Service with icon")
+                .resourceType(ResourceType.HTTP)
+                .target(target)
+                .active(true)
+                .createdAt(LocalDateTime.now().minusDays(1))
+                .build());
+        faviconRepository.save(ResourceFavicon.builder()
+                .resource(resource)
+                .target(target)
+                .content(new byte[]{1, 2, 3})
+                .contentType("image/png")
+                .attemptedAt(LocalDateTime.now())
+                .fetchedAt(LocalDateTime.now())
+                .build());
+        String iconPath = "/resources/" + resource.getId() + "/favicon";
+        try {
+            mockMvc.perform(get("/resources/{id}", resource.getId()))
+                    .andExpect(content().string(containsString(iconPath + "?v=")));
+            mockMvc.perform(get("/"))
+                    .andExpect(content().string(containsString(iconPath + "?v=")));
+            mockMvc.perform(get(iconPath))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType("image/png"))
+                    .andExpect(content().bytes(new byte[]{1, 2, 3}))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("Content-Security-Policy", containsString("sandbox")));
+
+            configure(true, true);
+            mockMvc.perform(get(iconPath)).andExpect(status().isNotFound());
+            mockMvc.perform(get(iconPath).with(user("viewer"))).andExpect(status().isOk());
+            mockMvc.perform(get("/")).andExpect(content().string(not(containsString(iconPath))));
+
+            configure(false, false);
+            mockMvc.perform(get(iconPath).with(user("viewer"))).andExpect(status().isNotFound());
+            mockMvc.perform(get("/resources/{id}", resource.getId()).with(user("viewer")))
+                    .andExpect(content().string(not(containsString(iconPath))));
+        } finally {
+            configure(true, false);
+            resourceRepository.delete(resource);
+        }
+        assertThat(faviconRepository.findByResourceId(resource.getId())).isEmpty();
+    }
+
+    private void configure(boolean enabled, boolean followUrlVisibility) {
+        configRepository.findAll().forEach(config -> {
+            config.setFaviconEnabled(enabled);
+            config.setFaviconFollowUrlVisibility(followUrlVisibility);
+            configRepository.save(config);
+        });
     }
 
     @Test

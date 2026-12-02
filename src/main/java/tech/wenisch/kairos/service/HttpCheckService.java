@@ -58,6 +58,7 @@ public class HttpCheckService {
     private final MetricsService metricsService;
     private final ApplicationTimeService applicationTimeService;
     private final CertificateInspectionService certificateInspectionService;
+    private final FaviconService faviconService;
 
     public InstantCheckExecutionResult probe(String target, boolean skipTls, boolean useStoredAuth) {
         String url = target == null ? "" : target.trim();
@@ -163,6 +164,9 @@ public class HttpCheckService {
             outageService.evaluate(resource);
             resourceStatusStreamService.publishResourceUpdate(resource);
             captureCertificate(resource, response);
+            faviconService.refreshIfDue(resource, uriToFetch -> newClientBuilder(uriToFetch.toString(), resource.isSkipTls())
+                    .followRedirects(HttpClient.Redirect.NEVER)
+                    .build());
             return saved;
         } catch (Exception e) {
             String errorDetails = formatExceptionDetails(e, url);
@@ -246,12 +250,17 @@ public class HttpCheckService {
     }
 
     HttpClient getHttpClient(String target, boolean skipTls) {
+        return newClientBuilder(target, skipTls).build();
+    }
+
+    /** Client settings of a check: proxy, trusted certificates and skipTLS. */
+    private HttpClient.Builder newClientBuilder(String target, boolean skipTls) {
         HttpClient.Builder builder = newClientBuilder(target);
         if (skipTls) {
-            return createInsecureHttpClient(builder);
+            return disableTlsVerification(builder);
         }
         trustedCertificateService.applyTo(builder);
-        return builder.build();
+        return builder;
     }
 
     private HttpClient.Builder newClientBuilder(String target) {
@@ -315,7 +324,7 @@ public class HttpCheckService {
         return newClientBuilder(target).sslContext(sslContext).build();
     }
 
-    private HttpClient createInsecureHttpClient(HttpClient.Builder builder) {
+    private HttpClient.Builder disableTlsVerification(HttpClient.Builder builder) {
         try {
             TrustManager[] trustAllManagers = new TrustManager[]{new X509TrustManager() {
                 @Override
@@ -340,8 +349,7 @@ public class HttpCheckService {
 
             return builder
                     .sslContext(sslContext)
-                    .sslParameters(sslParameters)
-                    .build();
+                    .sslParameters(sslParameters);
         } catch (GeneralSecurityException ex) {
             throw new IllegalStateException("Failed to initialize insecure HTTP client", ex);
         }

@@ -288,6 +288,10 @@ public class AdminController {
         model.addAttribute("deleteOutagesOnResourceDelete", deleteOutagesOnResourceDelete);
         model.addAttribute("dashboardAutoGroupThreshold", dashboardAutoGroupThreshold);
         model.addAttribute("availabilityPercentageDecimalPlaces", availabilityPercentageDecimalPlaces);
+        ResourceTypeConfig faviconConfig = configs.stream().findFirst().orElseGet(() -> ResourceTypeConfig.builder().build());
+        model.addAttribute("faviconEnabled", faviconConfig.isFaviconEnabled());
+        model.addAttribute("faviconRefreshIntervalMinutes", faviconConfig.getFaviconRefreshIntervalMinutes());
+        model.addAttribute("faviconFollowUrlVisibility", faviconConfig.isFaviconFollowUrlVisibility());
         model.addAttribute("configuredTimeZone", applicationTimeService.normalizeTimeZone(configuredTimeZone));
         model.addAttribute("timeZoneOptions", applicationTimeService.timeZoneOptions());
         model.addAttribute("corsAllowedOrigins", corsAllowedOriginRepository.findAll());
@@ -314,6 +318,9 @@ public class AdminController {
                                @RequestParam(defaultValue = "10") int dashboardAutoGroupThreshold,
                                @RequestParam(defaultValue = "2") int availabilityPercentageDecimalPlaces,
                                @RequestParam(defaultValue = "") String timeZone,
+                               @RequestParam(defaultValue = "false") boolean faviconEnabled,
+                               @RequestParam(defaultValue = "60") int faviconRefreshIntervalMinutes,
+                               @RequestParam(defaultValue = "false") boolean faviconFollowUrlVisibility,
                                RedirectAttributes redirectAttributes) {
         int sanitizedRetentionIntervalMinutes = Math.max(1, checkHistoryRetentionIntervalMinutes);
         int sanitizedRetentionDays = Math.max(1, checkHistoryRetentionDays);
@@ -347,6 +354,9 @@ public class AdminController {
             config.setDashboardAutoGroupThreshold(sanitizedDashboardAutoGroupThreshold);
             config.setAvailabilityPercentageDecimalPlaces(sanitizedAvailabilityPercentageDecimalPlaces);
             config.setTimeZone(normalizedTimeZone);
+            config.setFaviconEnabled(faviconEnabled);
+            config.setFaviconRefreshIntervalMinutes(Math.max(1, faviconRefreshIntervalMinutes));
+            config.setFaviconFollowUrlVisibility(faviconFollowUrlVisibility);
             resourceTypeConfigRepository.save(config);
         }
         redirectAttributes.addFlashAttribute("successMessage", "Settings saved successfully");
