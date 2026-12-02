@@ -46,6 +46,10 @@ public class NotificationPolicy {
     @Builder.Default
     private boolean notifyOnOutageEnded = false;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean notifyOnCertificateExpiring = false;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     @Builder.Default

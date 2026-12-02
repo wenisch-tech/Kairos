@@ -129,6 +129,77 @@
         </div>
     </div>
 
+    <!-- Certificate -->
+    <div class="ui-card mb-6 detail-card" th:if="${certificate != null}">
+        <div class="ui-card-header detail-card-header flex flex-wrap justify-between items-center gap-2">
+            <h5 class="mb-0"><i class="me-2" data-icon="shield-check" aria-hidden="true"></i>Certificate</h5>
+            <div class="flex flex-wrap gap-2">
+                <span class="ui-badge tone-danger" th:if="${certificateStage == 'EXPIRED'}">Expired</span>
+                <span class="ui-badge tone-warning text-ink" th:if="${certificateStage == 'EXPIRING'}"
+                      th:text="'Expires soon (' + ${certificateDaysRemaining} + ' days left)'">Expires soon</span>
+                <span class="ui-badge tone-success" th:if="${certificateStage == 'NONE'}"
+                      th:text="${certificateDaysRemaining} + ' days left'">90 days left</span>
+                <span class="ui-badge tone-warning text-ink" th:if="${certificateNotYetValid}">Not yet valid</span>
+                <span class="ui-badge tone-danger" th:if="${certificate.verified != null and !certificate.verified}">Verification failed</span>
+                <span class="ui-badge tone-secondary" th:if="${certificate.verified == null}">Not verified</span>
+            </div>
+        </div>
+        <div class="ui-card-body">
+            <p class="text-danger break-all" th:if="${certificate.verificationError != null}"
+               th:text="${certificate.verificationError}">Verification error</p>
+            <dl class="grid gap-3 md:grid-cols-2">
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Issued to</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.subject} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Issued by</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.issuer} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Valid for</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.subjectAltNames} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Key usage</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.keyUsage} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Valid from</dt>
+                    <dd class="mb-0 break-all" th:text="${@kairosTime.format(certificate.notBefore)} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Valid until</dt>
+                    <dd class="mb-0 break-all" th:text="${@kairosTime.format(certificate.notAfter)} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Public key</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.publicKey} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Signature algorithm</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.signatureAlgorithm} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Serial number</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.serialNumber} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">SHA-256 fingerprint</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.sha256} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Served by</dt>
+                    <dd class="mb-0 break-all" th:text="${certificate.host} ?: '-'">-</dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-muted text-sm">Last checked</dt>
+                    <dd class="mb-0 break-all" th:text="${@kairosTime.format(certificate.capturedAt)} ?: '-'">-</dd>
+                </div>
+            </dl>
+        </div>
+    </div>
+
     <!-- Timeline -->
     <div class="ui-card mb-6 detail-card">
         <div class="ui-card-header detail-card-header flex flex-wrap justify-between items-center gap-2">

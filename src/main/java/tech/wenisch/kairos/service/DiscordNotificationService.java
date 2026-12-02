@@ -11,6 +11,7 @@ import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.NotificationEvent;
 import tech.wenisch.kairos.entity.NotificationProvider;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.ResourceCertificate;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -48,6 +49,23 @@ public class DiscordNotificationService {
         } catch (Exception e) {
             throw new RuntimeException("Discord test failed: " + e.getMessage(), e);
         }
+    }
+
+    public void sendCertificateExpiryNotification(NotificationProvider provider, MonitoredResource resource,
+                                                  ResourceCertificate certificate) {
+        boolean expired = certificate.getNotifiedStage() == ResourceCertificate.ExpiryStage.EXPIRED;
+        Map<String, Object> embed = new LinkedHashMap<>();
+        embed.put("title", (expired ? "⚠️ Certificate Expired" : "⚠️ Certificate Expires Soon") + ": " + resource.getName());
+        embed.put("color", COLOR_RED);
+        embed.put("fields", List.of(
+                field("Resource", resource.getName(), true),
+                field("Expires", applicationTimeService.format(certificate.getNotAfter()), true),
+                field("Target", resource.getTarget(), false),
+                field("Issuer", certificate.getIssuer(), false)));
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("embeds", List.of(embed));
+        post(provider, resource, objectMapper.writeValueAsString(body));
     }
 
     private void post(NotificationProvider provider, MonitoredResource resource, String payload) {

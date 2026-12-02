@@ -14,6 +14,8 @@ public interface NotificationPolicyRepository extends JpaRepository<Notification
 
     List<NotificationPolicy> findAllByNotifyOnOutageEndedTrue();
 
+    List<NotificationPolicy> findAllByNotifyOnCertificateExpiringTrue();
+
     List<NotificationPolicy> findAllByProvider(NotificationProvider provider);
 
     void deleteByProvider(NotificationProvider provider);

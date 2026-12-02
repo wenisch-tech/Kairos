@@ -48,7 +48,8 @@
                             <td>
                                 <span th:if="${policy.notifyOnOutageStarted}" class="ui-badge tone-danger me-1">Outage Started</span>
                                 <span th:if="${policy.notifyOnOutageEnded}" class="ui-badge tone-success me-1">Outage Resolved</span>
-                                <span th:if="${!policy.notifyOnOutageStarted and !policy.notifyOnOutageEnded}" class="text-muted italic">none</span>
+                                <span th:if="${policy.notifyOnCertificateExpiring}" class="ui-badge tone-warning text-ink me-1">Certificate Expiry</span>
+                                <span th:if="${!policy.notifyOnOutageStarted and !policy.notifyOnOutageEnded and !policy.notifyOnCertificateExpiring}" class="text-muted italic">none</span>
                             </td>
                             <td>
                                 <span th:if="${policy.scopeType.name == 'ALL'}" class="ui-badge tone-secondary">All Resources</span>

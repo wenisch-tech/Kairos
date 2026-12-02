@@ -10,7 +10,9 @@ import tech.wenisch.kairos.entity.NotificationPolicy;
 import tech.wenisch.kairos.entity.NotificationProvider;
 import tech.wenisch.kairos.entity.NotificationScopeType;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.ResourceCertificate;
 import tech.wenisch.kairos.entity.ResourceGroup;
+import tech.wenisch.kairos.repository.MonitoredResourceRepository;
 import tech.wenisch.kairos.repository.NotificationPolicyRepository;
 
 import java.util.List;
@@ -28,6 +30,7 @@ public class NotificationDispatchService {
     private final DiscordNotificationService discordNotificationService;
     private final GitLabNotificationService gitLabNotificationService;
     private final MattermostNotificationService mattermostNotificationService;
+    private final MonitoredResourceRepository monitoredResourceRepository;
 
     @Transactional(readOnly = true)
     public void dispatch(NotificationEvent event, Outage outage, MonitoredResource resource) {
@@ -52,6 +55,33 @@ public class NotificationDispatchService {
             } catch (Exception e) {
                 log.error("Notification dispatch failed for policy '{}' (provider '{}', event {}): {}",
                         policy.getName(), provider.getName(), event, e.getMessage());
+            }
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public void dispatchCertificateExpiry(Long resourceId, ResourceCertificate certificate) {
+        // Reload so that the lazy groups are available on check worker threads.
+        MonitoredResource resource = monitoredResourceRepository.findById(resourceId).orElse(null);
+        if (resource == null) {
+            return;
+        }
+        for (NotificationPolicy policy : notificationPolicyRepository.findAllByNotifyOnCertificateExpiringTrue()) {
+            if (!matchesScope(policy, resource)) {
+                continue;
+            }
+            NotificationProvider provider = policy.getProvider();
+            try {
+                switch (provider.getType()) {
+                    case EMAIL   -> emailNotificationService.sendCertificateExpiryNotification(provider, resource, certificate);
+                    case WEBHOOK -> webhookNotificationService.sendCertificateExpiryNotification(provider, resource, certificate);
+                    case DISCORD -> discordNotificationService.sendCertificateExpiryNotification(provider, resource, certificate);
+                    case GITLAB  -> gitLabNotificationService.sendCertificateExpiryNotification(provider, resource, certificate);
+                    case MATTERMOST -> mattermostNotificationService.sendCertificateExpiryNotification(provider, resource, certificate);
+                }
+            } catch (Exception e) {
+                log.error("Certificate expiry notification failed for policy '{}' (provider '{}'): {}",
+                        policy.getName(), provider.getName(), e.getMessage());
             }
         }
     }

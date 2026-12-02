@@ -216,6 +216,7 @@ public class NotificationAdminController {
             @RequestParam Long providerId,
             @RequestParam(defaultValue = "false") boolean notifyOnOutageStarted,
             @RequestParam(defaultValue = "false") boolean notifyOnOutageEnded,
+            @RequestParam(defaultValue = "false") boolean notifyOnCertificateExpiring,
             @RequestParam(defaultValue = "ALL") NotificationScopeType scopeType,
             @RequestParam(value = "scopedGroupIds", required = false) List<Long> scopedGroupIds,
             @RequestParam(value = "scopedResourceIds", required = false) List<Long> scopedResourceIds,
@@ -224,6 +225,7 @@ public class NotificationAdminController {
                 .name(name)
                 .notifyOnOutageStarted(notifyOnOutageStarted)
                 .notifyOnOutageEnded(notifyOnOutageEnded)
+                .notifyOnCertificateExpiring(notifyOnCertificateExpiring)
                 .scopeType(scopeType)
                 .build();
         notificationPolicyService.save(policy, providerId, scopedGroupIds, scopedResourceIds);
@@ -253,6 +255,7 @@ public class NotificationAdminController {
             @RequestParam Long providerId,
             @RequestParam(defaultValue = "false") boolean notifyOnOutageStarted,
             @RequestParam(defaultValue = "false") boolean notifyOnOutageEnded,
+            @RequestParam(defaultValue = "false") boolean notifyOnCertificateExpiring,
             @RequestParam(defaultValue = "ALL") NotificationScopeType scopeType,
             @RequestParam(value = "scopedGroupIds", required = false) List<Long> scopedGroupIds,
             @RequestParam(value = "scopedResourceIds", required = false) List<Long> scopedResourceIds,
@@ -261,6 +264,7 @@ public class NotificationAdminController {
             policy.setName(name);
             policy.setNotifyOnOutageStarted(notifyOnOutageStarted);
             policy.setNotifyOnOutageEnded(notifyOnOutageEnded);
+            policy.setNotifyOnCertificateExpiring(notifyOnCertificateExpiring);
             policy.setScopeType(scopeType);
             notificationPolicyService.save(policy, providerId, scopedGroupIds, scopedResourceIds);
         });

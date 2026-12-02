@@ -73,6 +73,15 @@
                                     Notify when a resource recovers
                                 </label>
                             </div>
+                            <div class="ui-form-check mt-2">
+                                <input class="ui-form-check-input" type="checkbox" id="notifyCertificateExpiring"
+                                       name="notifyOnCertificateExpiring" value="true"
+                                       th:checked="${policy.notifyOnCertificateExpiring}">
+                                <label class="ui-form-check-label" for="notifyCertificateExpiring">
+                                    <span class="ui-badge tone-warning text-ink me-1">Certificate Expiry</span>
+                                    Notify 30 days before an HTTPS certificate expires, and when it has expired
+                                </label>
+                            </div>
                         </div>
 
                         <div class="mb-6">

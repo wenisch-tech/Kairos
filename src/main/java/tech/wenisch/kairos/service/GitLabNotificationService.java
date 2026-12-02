@@ -15,6 +15,7 @@ import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.NotificationEvent;
 import tech.wenisch.kairos.entity.NotificationProvider;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.ResourceCertificate;
 import tech.wenisch.kairos.entity.OutageNotificationRef;
 import tech.wenisch.kairos.repository.OutageNotificationRefRepository;
 
@@ -59,6 +60,27 @@ public class GitLabNotificationService {
             throw new RuntimeException("GitLab project not accessible, status: " + response.getStatusCode());
         }
         log.info("GitLab provider '{}' test successful – project '{}' is accessible", provider.getName(), projectId);
+    }
+
+    /** Opens a plain issue. It is not tracked or closed automatically. */
+    public void sendCertificateExpiryNotification(NotificationProvider provider, MonitoredResource resource,
+                                                  ResourceCertificate certificate) {
+        boolean expired = certificate.getNotifiedStage() == ResourceCertificate.ExpiryStage.EXPIRED;
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("title", (expired ? "Certificate expired: " : "Certificate expires soon: ") + resource.getName());
+        body.put("description", "| Field | Value |\n|---|---|\n"
+                + "| **Resource** | " + resource.getName() + " |\n"
+                + "| **Target** | " + resource.getTarget() + " |\n"
+                + "| **Issuer** | " + certificate.getIssuer() + " |\n"
+                + "| **Expires** | " + applicationTimeService.format(certificate.getNotAfter()) + " |\n");
+
+        HttpHeaders headers = buildHeaders(provider.getGitlabToken());
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        String url = stripTrailingSlash(provider.getGitlabBaseUrl()) + "/api/v4/projects/"
+                + encodeProjectId(provider.getGitlabProjectId()) + "/issues";
+        httpClientFactory.forProvider(provider, resource)
+                .postForEntity(url, new HttpEntity<>(objectMapper.writeValueAsString(body), headers), String.class);
+        log.info("GitLab certificate issue created via provider '{}' (resource: {})", provider.getName(), resource.getName());
     }
 
     // ── private helpers ────────────────────────────────────────────────────────

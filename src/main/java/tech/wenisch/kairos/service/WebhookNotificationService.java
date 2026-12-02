@@ -10,6 +10,11 @@ import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.NotificationEvent;
 import tech.wenisch.kairos.entity.NotificationProvider;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.ResourceCertificate;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -18,6 +23,7 @@ public class WebhookNotificationService {
 
     private final ApplicationTimeService applicationTimeService;
     private final NotificationHttpClientFactory httpClientFactory;
+    private final ObjectMapper objectMapper;
 
     public void sendOutageNotification(NotificationProvider provider, NotificationEvent event,
                                        Outage outage, MonitoredResource resource) {
@@ -28,6 +34,45 @@ public class WebhookNotificationService {
     public void sendTestNotification(NotificationProvider provider) {
         String testBody = "{ \"event\": \"TEST\", \"message\": \"Kairos webhook test notification\" }";
         post(provider, null, testBody);
+    }
+
+    public void sendCertificateExpiryNotification(NotificationProvider provider, MonitoredResource resource,
+                                                  ResourceCertificate certificate) {
+        post(provider, resource, buildCertificateBody(provider.getWebhookBodyTemplate(), resource, certificate));
+    }
+
+    String buildCertificateBody(String template, MonitoredResource resource, ResourceCertificate certificate) {
+        String event = certificate.getNotifiedStage() == ResourceCertificate.ExpiryStage.EXPIRED
+                ? "CERTIFICATE_EXPIRED" : "CERTIFICATE_EXPIRING";
+        String type = resource.getResourceType() != null ? resource.getResourceType().name() : "";
+        String name = resource.getName() != null ? resource.getName() : "";
+        String target = resource.getTarget() != null ? resource.getTarget() : "";
+        String expires = applicationTimeService.formatIsoUtc(certificate.getNotAfter());
+        String issuer = certificate.getIssuer() != null ? certificate.getIssuer() : "";
+        if (template == null || template.isBlank()) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("event", event);
+            body.put("resource", name);
+            body.put("type", type);
+            body.put("target", target);
+            body.put("certificate_expires", expires);
+            body.put("certificate_issuer", issuer);
+            return objectMapper.writeValueAsString(body);
+        }
+        return template
+                .replace("{{event_type}}", event)
+                .replace("{{resource_name}}", name)
+                .replace("{{resource_type}}", type)
+                .replace("{{resource_target}}", target)
+                .replace("{{outage_start}}", "")
+                .replace("{{outage_end}}", "")
+                .replace("{{certificate_expires}}", expires)
+                .replace("{{certificate_issuer}}", escapeJson(issuer));
+    }
+
+    private String escapeJson(String value) {
+        String quoted = objectMapper.writeValueAsString(value);
+        return quoted.substring(1, quoted.length() - 1);
     }
 
     private void post(NotificationProvider provider, MonitoredResource resource, String body) {

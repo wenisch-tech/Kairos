@@ -9,6 +9,7 @@ import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.NotificationEvent;
 import tech.wenisch.kairos.entity.NotificationProvider;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.ResourceCertificate;
 
 import java.util.Properties;
 
@@ -28,6 +29,21 @@ public class EmailNotificationService {
 
     public void sendTestNotification(NotificationProvider provider) {
         send(provider, "Kairos – Test Notification", "This is a test notification from Kairos. Your email provider is configured correctly.");
+    }
+
+    public void sendCertificateExpiryNotification(NotificationProvider provider, MonitoredResource resource,
+                                                  ResourceCertificate certificate) {
+        boolean expired = certificate.getNotifiedStage() == ResourceCertificate.ExpiryStage.EXPIRED;
+        String subject = (expired ? "⚠️ Certificate expired: " : "⚠️ Certificate expires soon: ") + resource.getName();
+        String body = "Kairos Notification\n\n"
+                + "Event:    " + (expired ? "Certificate Expired" : "Certificate Expiring") + "\n"
+                + "Resource: " + resource.getName() + "\n"
+                + "Target:   " + resource.getTarget() + "\n"
+                + "Host:     " + certificate.getHost() + "\n"
+                + "Subject:  " + certificate.getSubject() + "\n"
+                + "Issuer:   " + certificate.getIssuer() + "\n"
+                + "Expires:  " + applicationTimeService.format(certificate.getNotAfter()) + "\n";
+        send(provider, subject, body);
     }
 
     private void send(NotificationProvider provider, String subject, String body) {

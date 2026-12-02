@@ -46,6 +46,9 @@ class HttpCheckServiceTest {
     @Mock
     private ApplicationTimeService applicationTimeService;
 
+    @Mock
+    private CertificateInspectionService certificateInspectionService;
+
     @InjectMocks
     private HttpCheckService httpCheckService;
 

@@ -10,6 +10,7 @@ import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.NotificationEvent;
 import tech.wenisch.kairos.entity.NotificationProvider;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.ResourceCertificate;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
@@ -46,6 +47,27 @@ public class MattermostNotificationService {
         attachment.put("text", "Your Mattermost provider is configured correctly. :tada:");
         attachment.put("footer", "Kairos");
         post(provider, null, envelope(provider, "#### :white_check_mark: Kairos test notification", attachment));
+    }
+
+    public void sendCertificateExpiryNotification(NotificationProvider provider, MonitoredResource resource,
+                                                  ResourceCertificate certificate) {
+        boolean expired = certificate.getNotifiedStage() == ResourceCertificate.ExpiryStage.EXPIRED;
+        String headline = (expired ? ":warning: Certificate expired" : ":warning: Certificate expires soon")
+                + ": " + resource.getName();
+
+        Map<String, Object> attachment = new LinkedHashMap<>();
+        attachment.put("fallback", headline + " (" + resource.getTarget() + ")");
+        attachment.put("color", COLOR_RED);
+        attachment.put("author_name", "Kairos");
+        attachment.put("title", headline);
+        attachment.put("title_link", resource.getTarget());
+        attachment.put("fields", List.of(
+                field("Resource", resource.getName(), true),
+                field("Expires", applicationTimeService.format(certificate.getNotAfter()), true),
+                field("Target", resource.getTarget(), false),
+                field("Issuer", certificate.getIssuer(), false)));
+        attachment.put("footer", "Kairos");
+        post(provider, resource, envelope(provider, "#### " + headline + "\n" + resource.getTarget(), attachment));
     }
 
     private void post(NotificationProvider provider, MonitoredResource resource, Map<String, Object> payload) {

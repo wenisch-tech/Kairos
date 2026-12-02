@@ -5,7 +5,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import java.time.LocalDateTime;
 
@@ -20,6 +23,8 @@ import tech.wenisch.kairos.entity.CheckResult;
 import tech.wenisch.kairos.entity.CheckStatus;
 import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.ResourceCertificate;
+import tech.wenisch.kairos.repository.ResourceCertificateRepository;
 import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.repository.CheckResultRepository;
 import tech.wenisch.kairos.repository.MonitoredResourceRepository;
@@ -41,6 +46,47 @@ class ResourceDetailIntegrationTest {
 
     @Autowired
     private OutageRepository outageRepository;
+
+    @Autowired
+    private ResourceCertificateRepository certificateRepository;
+
+    @Test
+    void detailPageShowsStoredCertificateOnlyForHttpsTargets() throws Exception {
+        MonitoredResource resource = resourceRepository.save(MonitoredResource.builder()
+                .name("Secured service")
+                .resourceType(ResourceType.HTTP)
+                .target("https://secured.example.invalid")
+                .active(true)
+                .createdAt(LocalDateTime.now().minusDays(1))
+                .build());
+        certificateRepository.save(ResourceCertificate.builder()
+                .resource(resource)
+                .issuer("CN=Example Issuing CA")
+                .subjectAltNames("secured.example.invalid")
+                .notBefore(LocalDateTime.now().minusDays(80))
+                .notAfter(LocalDateTime.now().plusDays(10))
+                .capturedAt(LocalDateTime.now())
+                .verified(true)
+                .build());
+
+        mockMvc.perform(get("/resources/{id}", resource.getId()).with(user("viewer")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("CN=Example Issuing CA")))
+                .andExpect(content().string(containsString("Expires soon")));
+
+        // Anonymous visitors only see it when URLs are always displayed.
+        mockMvc.perform(get("/resources/{id}", resource.getId()))
+                .andExpect(content().string(not(containsString("CN=Example Issuing CA"))));
+
+        resource.setTarget("http://secured.example.invalid");
+        resourceRepository.save(resource);
+        mockMvc.perform(get("/resources/{id}", resource.getId()).with(user("viewer")))
+                .andExpect(content().string(not(containsString("CN=Example Issuing CA"))));
+
+        // The database cascade removes the certificate with its resource.
+        resourceRepository.delete(resource);
+        assertThat(certificateRepository.findByResourceId(resource.getId())).isEmpty();
+    }
 
     @Test
     void detailPageRendersForAResourceWhoseLatestCheckReturned503() throws Exception {

@@ -11,6 +11,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLPeerUnverifiedException;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.X509ExtendedTrustManager;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLHandshakeException;
 import javax.net.ssl.SSLParameters;
@@ -53,6 +57,7 @@ public class HttpCheckService {
     private final TrustedCertificateService trustedCertificateService;
     private final MetricsService metricsService;
     private final ApplicationTimeService applicationTimeService;
+    private final CertificateInspectionService certificateInspectionService;
 
     public InstantCheckExecutionResult probe(String target, boolean skipTls, boolean useStoredAuth) {
         String url = target == null ? "" : target.trim();
@@ -157,6 +162,7 @@ public class HttpCheckService {
             metricsService.recordCheckResult(saved);
             outageService.evaluate(resource);
             resourceStatusStreamService.publishResourceUpdate(resource);
+            captureCertificate(resource, response);
             return saved;
         } catch (Exception e) {
             String errorDetails = formatExceptionDetails(e, url);
@@ -177,11 +183,78 @@ public class HttpCheckService {
             metricsService.recordCheckResult(saved);
             outageService.evaluate(resource);
             resourceStatusStreamService.publishResourceUpdate(resource);
+            inspectRejectedCertificate(resource, e, errorDetails);
             return saved;
         }
     }
 
+    /** Stores the certificate of a completed request. Never affects the check result. */
+    private void captureCertificate(MonitoredResource resource, HttpResponse<?> response) {
+        try {
+            if (!isHttps(resource.getTarget())) {
+                certificateInspectionService.clear(resource);
+                return;
+            }
+            recordCertificate(resource, response, resource.isSkipTls() ? null : Boolean.TRUE, null);
+        } catch (Exception ex) {
+            log.warn("Unable to store certificate details for {}: {}", resource.getTarget(), ex.getMessage());
+        }
+    }
+
+    /**
+     * After a failed TLS handshake, connects once more without verification to read the rejected
+     * certificate. No credentials are sent, because the endpoint is untrusted.
+     */
+    private void inspectRejectedCertificate(MonitoredResource resource, Exception failure, String errorDetails) {
+        if (!isHttps(resource.getTarget()) || !isHandshakeFailure(failure)) {
+            return;
+        }
+        try (HttpClient client = createInspectionClient(resource.getTarget())) {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(resource.getTarget()))
+                    .timeout(Duration.ofSeconds(15))
+                    .method("HEAD", HttpRequest.BodyPublishers.noBody())
+                    .build();
+            recordCertificate(resource, client.send(request, HttpResponse.BodyHandlers.discarding()),
+                    Boolean.FALSE, errorDetails);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        } catch (Exception ex) {
+            log.warn("Unable to inspect certificate of {}: {}", resource.getTarget(), ex.getMessage());
+        }
+    }
+
+    private void recordCertificate(MonitoredResource resource, HttpResponse<?> response,
+                                   Boolean verified, String verificationError) throws SSLPeerUnverifiedException {
+        Optional<SSLSession> session = response.sslSession();
+        if (session.isPresent() && session.get().getPeerCertificates()[0] instanceof X509Certificate leaf) {
+            certificateInspectionService.record(resource, response.uri().getHost(), leaf, verified, verificationError);
+        }
+    }
+
+    private static boolean isHttps(String target) {
+        return target != null && target.regionMatches(true, 0, "https://", 0, 8);
+    }
+
+    private static boolean isHandshakeFailure(Throwable failure) {
+        for (Throwable current = failure; current != null; current = current.getCause()) {
+            if (current instanceof SSLHandshakeException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     HttpClient getHttpClient(String target, boolean skipTls) {
+        HttpClient.Builder builder = newClientBuilder(target);
+        if (skipTls) {
+            return createInsecureHttpClient(builder);
+        }
+        trustedCertificateService.applyTo(builder);
+        return builder.build();
+    }
+
+    private HttpClient.Builder newClientBuilder(String target) {
         HttpClient.Builder builder = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .followRedirects(HttpClient.Redirect.NORMAL);
@@ -200,11 +273,46 @@ public class HttpCheckService {
             }
         });
 
-        if (skipTls) {
-            return createInsecureHttpClient(builder);
-        }
-        trustedCertificateService.applyTo(builder);
-        return builder.build();
+        return builder;
+    }
+
+    /**
+     * Client for reading certificates only. An {@link X509ExtendedTrustManager} is needed so that the
+     * JDK does not add its own hostname check on top.
+     */
+    private HttpClient createInspectionClient(String target) throws GeneralSecurityException {
+        SSLContext sslContext = SSLContext.getInstance("TLS");
+        sslContext.init(null, new TrustManager[]{new X509ExtendedTrustManager() {
+            @Override
+            public void checkClientTrusted(X509Certificate[] chain, String authType) {
+            }
+
+            @Override
+            public void checkClientTrusted(X509Certificate[] chain, String authType, Socket socket) {
+            }
+
+            @Override
+            public void checkClientTrusted(X509Certificate[] chain, String authType, SSLEngine engine) {
+            }
+
+            @Override
+            public void checkServerTrusted(X509Certificate[] chain, String authType) {
+            }
+
+            @Override
+            public void checkServerTrusted(X509Certificate[] chain, String authType, Socket socket) {
+            }
+
+            @Override
+            public void checkServerTrusted(X509Certificate[] chain, String authType, SSLEngine engine) {
+            }
+
+            @Override
+            public X509Certificate[] getAcceptedIssuers() {
+                return new X509Certificate[0];
+            }
+        }}, new SecureRandom());
+        return newClientBuilder(target).sslContext(sslContext).build();
     }
 
     private HttpClient createInsecureHttpClient(HttpClient.Builder builder) {

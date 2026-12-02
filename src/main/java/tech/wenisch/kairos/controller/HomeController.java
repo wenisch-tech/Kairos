@@ -41,6 +41,7 @@ import tech.wenisch.kairos.entity.ResourceGroupVisibility;
 import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.entity.ResourceTypeConfig;
 import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
+import tech.wenisch.kairos.service.CertificateInspectionService;
 import tech.wenisch.kairos.service.AnnouncementService;
 import tech.wenisch.kairos.service.AvailabilityFormattingService;
 import tech.wenisch.kairos.service.ApplicationTimeService;
@@ -69,6 +70,7 @@ public class HomeController {
     private final InstantCheckService instantCheckService;
     private final ApplicationTimeService applicationTimeService;
     private final AvailabilityFormattingService availabilityFormattingService;
+    private final CertificateInspectionService certificateInspectionService;
 
     @Value("${OIDC_ENABLED:false}")
     private boolean oidcEnabled;
@@ -442,6 +444,7 @@ public class HomeController {
                     availabilityPercentageScale
                 );
 
+            addCertificate(model, resource, authentication);
             model.addAttribute("vm", viewModel);
             model.addAttribute("uptime24h", uptime24h);
             model.addAttribute("uptime7d", uptime7d);
@@ -474,6 +477,21 @@ public class HomeController {
             model.addAttribute("outageTo", outageTotal == 0 ? 0 : Math.min((long) (resourceOutagePage.getNumber() + 1) * resourceOutagePage.getSize(), resourceOutagePage.getTotalElements()));
             return "detail";
         }).orElse("redirect:/");
+    }
+
+    /** Certificate names reveal hostnames, so they follow the same visibility rule as the URL. */
+    private void addCertificate(Model model, MonitoredResource resource, Authentication authentication) {
+        String target = resource.getTarget();
+        if (!shouldShowResourceUrl(authentication) || resource.getResourceType() != ResourceType.HTTP
+                || target == null || !target.regionMatches(true, 0, "https://", 0, 8)) {
+            return;
+        }
+        certificateInspectionService.findByResourceId(resource.getId()).ifPresent(certificate -> {
+            model.addAttribute("certificate", certificate);
+            model.addAttribute("certificateStage", certificateInspectionService.expiryStage(certificate).name());
+            model.addAttribute("certificateNotYetValid", certificateInspectionService.isNotYetValid(certificate));
+            model.addAttribute("certificateDaysRemaining", certificateInspectionService.daysRemaining(certificate));
+        });
     }
 
     @GetMapping("/login")
