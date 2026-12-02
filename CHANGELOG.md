@@ -1,5 +1,21 @@
 # Changelog
 
+## v2.27.0 - 2026-12-02
+
+## [2.27.0](https://github.com/wenisch-tech/Kairos/compare/v2.26.1...v2.27.0) (2026-12-02)
+
+
+### Features
+
+* added fetching of favicons ([1084622](https://github.com/wenisch-tech/Kairos/commit/108462231b8f18ce9a4026b9e030f5afd3af8424))
+* added optional setting for certificate validation ([58352cb](https://github.com/wenisch-tech/Kairos/commit/58352cbfc2f33d23bada11412bb8acfa983e927b))
+* added support for adding trusted root-certificates ([a1c65c8](https://github.com/wenisch-tech/Kairos/commit/a1c65c8c2b8e3acb260c6bcac76f7f010024f044))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.27.0
+
+
 ## v2.26.1 - 2026-11-25
 
 ### [2.26.1](https://github.com/wenisch-tech/Kairos/compare/v2.26.0...v2.26.1) (2026-11-25)
