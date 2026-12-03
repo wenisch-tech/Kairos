@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.27.1 - 2026-12-03
+
+### [2.27.1](https://github.com/wenisch-tech/Kairos/compare/v2.27.0...v2.27.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* ensure proper logo and name are used for notifications ([2b0aa7b](https://github.com/wenisch-tech/Kairos/commit/2b0aa7ba1686554174f935c3259f11a022f135c5))
+
+
+### Documentation
+
+* updated labels ([940bb4c](https://github.com/wenisch-tech/Kairos/commit/940bb4cb878a0b2f737a0f2141fe59bcff1f680f))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.27.1
+
+
 ## v2.27.0 - 2026-12-02
 
 ## [2.27.0](https://github.com/wenisch-tech/Kairos/compare/v2.26.1...v2.27.0) (2026-12-02)
