@@ -24,6 +24,7 @@ jobs:
       issues: write
       id-token: write
       attestations: write
+      artifact-metadata: write
     outputs:
       digest: ${{ steps.sign.outputs.digest }}
 
@@ -51,6 +52,57 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      - name: Resolve base image digest
+        id: base
+        shell: bash
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect cgr.dev/chainguard/jre:latest --format '{{.Manifest.Digest}}')"
+          [[ "$digest" == sha256:* ]] || { echo "Could not resolve the base image digest" >&2; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "image=cgr.dev/chainguard/jre:latest@$digest" >> "$GITHUB_OUTPUT"
+
+      # One list for the labels and the index annotations. It overrides what metadata-action would
+      # derive from the repository settings. Keep it in step with the LABEL block in Dockerfile.
+      - name: Image metadata values
+        id: values
+        shell: bash
+        run: |
+          {
+            echo 'list<<METADATA'
+            echo 'org.opencontainers.image.title=Kairos'
+            echo 'org.opencontainers.image.description=Self-hosted uptime and availability monitoring for HTTP, TCP and Docker resources, with outage history, notifications and status pages.'
+            echo 'org.opencontainers.image.url=https://kairos.wenisch.tech'
+            echo 'org.opencontainers.image.documentation=https://kairos.wenisch.tech/docs/quickstart/'
+            echo 'org.opencontainers.image.source=https://github.com/wenisch-tech/Kairos'
+            echo 'org.opencontainers.image.authors=Jean-Fabian Wenisch (https://wenisch.tech)'
+            echo 'org.opencontainers.image.vendor=wenisch.tech'
+            echo 'org.opencontainers.image.licenses=AGPL-3.0-only'
+            echo 'org.opencontainers.image.version=${{ inputs.version }}'
+            echo 'org.opencontainers.image.revision=${{ github.sha }}'
+            echo 'org.opencontainers.image.created=${{ steps.build_meta.outputs.date }}'
+            echo 'org.opencontainers.image.base.name=cgr.dev/chainguard/jre:latest'
+            echo 'org.opencontainers.image.base.digest=${{ steps.base.outputs.digest }}'
+            echo 'tech.wenisch.image.verify=https://kairos.wenisch.tech/docs/quickstart/#image-metadata-and-verification'
+            echo 'METADATA'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Docker metadata (tags, labels, annotations)
+        id: meta
+        uses: docker/metadata-action@v6
+        env:
+          # The pushed image is an index; registries read its description from the index annotations.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          images: ${{ inputs.image }}
+          tags: |
+            type=raw,value=${{ inputs.version }}
+            type=raw,value=latest
+            type=raw,value=main
+            type=sha,format=short,prefix=sha-
+          labels: ${{ steps.values.outputs.list }}
+          annotations: ${{ steps.values.outputs.list }}
+
       - name: Build Docker image (local)
         id: docker_build
         uses: docker/build-push-action@v7
@@ -60,10 +112,32 @@ jobs:
           push: false
           load: true
           tags: ${{ inputs.image }}:${{ inputs.version }}
+          labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             BUILD_DATE=${{ steps.build_meta.outputs.date }}
             BUILD_VERSION=${{ inputs.version }}
             BUILD_REVISION=${{ github.sha }}
+            BASE_IMAGE=${{ steps.base.outputs.image }}
+            BASE_DIGEST=${{ steps.base.outputs.digest }}
+
+      - name: Check image metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          labels="$(docker image inspect "${{ inputs.image }}:${{ inputs.version }}" --format '{{json .Config.Labels}}')"
+          missing=0
+          for key in title description url documentation source authors vendor licenses version revision created base.name base.digest; do
+            if [ -z "$(jq -r --arg k "org.opencontainers.image.$key" '.[$k] // ""' <<<"$labels")" ]; then
+              echo "::error::Image label org.opencontainers.image.$key is missing or empty"
+              missing=1
+            fi
+          done
+          licence="$(jq -r '."org.opencontainers.image.licenses" // ""' <<<"$labels")"
+          if [ "$licence" != "AGPL-3.0-only" ]; then
+            echo "::error::Unexpected licence label: $licence"
+            missing=1
+          fi
+          exit "$missing"
 
       - name: Make container check script executable
         run: chmod +x scripts/check-container-endpoints.sh
@@ -177,23 +251,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUBTOKEN }}
 
-      - name: Push Docker tags to GHCR
+      - name: BuildKit push Docker tags to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: bash
-        run: |
-          set -euo pipefail
-          image="${{ inputs.image }}"
-          version="${{ inputs.version }}"
-          short_sha="${GITHUB_SHA::7}"
-
-          docker tag "$image:$version" "$image:latest"
-          docker tag "$image:$version" "$image:main"
-          docker tag "$image:$version" "$image:sha-$short_sha"
-
-          docker push "$image:$version"
-          docker push "$image:latest"
-          docker push "$image:main"
-          docker push "$image:sha-$short_sha"
+        id: docker_push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            BUILD_DATE=${{ steps.build_meta.outputs.date }}
+            BUILD_VERSION=${{ inputs.version }}
+            BUILD_REVISION=${{ github.sha }}
+            BASE_IMAGE=${{ steps.base.outputs.image }}
+            BASE_DIGEST=${{ steps.base.outputs.digest }}
 
       - name: Install Cosign
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -205,13 +279,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          image="${{ inputs.image }}"
-          version="${{ inputs.version }}"
-          short_sha="${GITHUB_SHA::7}"
-          digest=$(docker inspect --format='{{index .RepoDigests 0}}' "$image:$version" | cut -d@ -f2)
-          for tag in "$image:$version" "$image:latest" "$image:main" "$image:sha-$short_sha"; do
-            cosign sign --yes "$tag"
-          done
+          digest="${{ steps.docker_push.outputs.digest }}"
+          if [ -z "$digest" ]; then
+            echo "Failed to determine image digest from BuildKit push output" >&2
+            exit 1
+          fi
+          # All tags point at this digest, so one signature covers them.
+          cosign sign --yes "${{ inputs.image }}@$digest"
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       - name: Attest build provenance
@@ -221,6 +295,49 @@ jobs:
         with:
           subject-name: ${{ inputs.image }}
           subject-digest: ${{ steps.sign.outputs.digest }}
+          # Stored next to the image as well, so it travels with copies to other registries.
+          push-to-registry: true
+
+      # Read from the registry, so the SBOM describes the pushed image and not the local build.
+      - name: Generate image SBOM
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if trivy image \
+              --image-src remote \
+              --platform linux/amd64 \
+              --scanners vuln \
+              --format spdx-json \
+              --output sbom.spdx.json \
+              "${{ inputs.image }}@${{ steps.sign.outputs.digest }}"; then
+              break
+            fi
+            echo "SBOM generation failed (attempt $attempt)" >&2
+            sleep 10
+          done
+          # An SBOM without the OS or the Java packages would be worse than none.
+          for type in apk maven; do
+            jq -e --arg p "pkg:$type/" 'any(.packages[].externalRefs[]?.referenceLocator; startswith($p))' sbom.spdx.json >/dev/null \
+              || { echo "::error::SBOM lists no $type packages"; exit 1; }
+          done
+
+      - name: Attest SBOM
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ inputs.image }}
+          subject-digest: ${{ steps.sign.outputs.digest }}
+          sbom-path: sbom.spdx.json
+          push-to-registry: true
+
+      - name: Upload image SBOM artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-${{ github.run_id }}
+          path: sbom.spdx.json
 
       - name: Prepare attestation bundle asset
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

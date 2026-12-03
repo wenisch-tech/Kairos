@@ -1,25 +1,32 @@
 # syntax=docker/dockerfile:1.27@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
 
-FROM cgr.dev/chainguard/jre:latest
+# CI passes the base image pinned to the digest it resolved, so the base.digest label is exact.
+ARG BASE_IMAGE=cgr.dev/chainguard/jre:latest
+FROM ${BASE_IMAGE}
 WORKDIR /app
 
 ARG BUILD_DATE
 ARG BUILD_VERSION
 ARG BUILD_REVISION
+ARG BASE_DIGEST
 
+# https://github.com/opencontainers/image-spec/blob/main/annotations.md
+# Keep in step with the metadata list in .github/workflows/_docker.yml. Labels are public and
+# unverified: no secrets, e-mail addresses or internal names. Origin is proven by the signature.
 LABEL org.opencontainers.image.title="Kairos" \
-      org.opencontainers.image.description="Self-hosted uptime and availability monitoring application" \
-      org.opencontainers.image.url="https://github.com/wenisch-tech/Kairos" \
+      org.opencontainers.image.description="Self-hosted uptime and availability monitoring for HTTP, TCP and Docker resources, with outage history, notifications and status pages." \
+      org.opencontainers.image.url="https://kairos.wenisch.tech" \
+      org.opencontainers.image.documentation="https://kairos.wenisch.tech/docs/quickstart/" \
       org.opencontainers.image.source="https://github.com/wenisch-tech/Kairos" \
-      org.opencontainers.image.documentation="https://github.com/wenisch-tech/Kairos/tree/main/docs" \
-      org.opencontainers.image.authors="JFWenisch" \
-      org.opencontainers.image.licenses="GPL-3.0" \
-      org.opencontainers.image.vendor="JFWenisch" \
+      org.opencontainers.image.authors="Jean-Fabian Wenisch (https://wenisch.tech)" \
+      org.opencontainers.image.vendor="wenisch.tech" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.version="${BUILD_VERSION}" \
       org.opencontainers.image.revision="${BUILD_REVISION}" \
-      org.opencontainers.image.created="${BUILD_DATE}"
-
-
+      org.opencontainers.image.created="${BUILD_DATE}" \
+      org.opencontainers.image.base.name="cgr.dev/chainguard/jre:latest" \
+      org.opencontainers.image.base.digest="${BASE_DIGEST}" \
+      tech.wenisch.image.verify="https://kairos.wenisch.tech/docs/quickstart/#image-metadata-and-verification"
 
 # Runtime-only image: Docker/OCI checks use registry HTTPS APIs.
 # No Docker daemon, Docker CLI, or Podman tooling is included.

@@ -33,6 +33,58 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
+      - name: Resolve base image digest
+        id: base
+        shell: bash
+        run: |
+          set -euo pipefail
+          digest="$(docker buildx imagetools inspect gcr.io/distroless/base-debian12:nonroot --format '{{.Manifest.Digest}}')"
+          [[ "$digest" == sha256:* ]] || { echo "Could not resolve the base image digest" >&2; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "image=gcr.io/distroless/base-debian12:nonroot@$digest" >> "$GITHUB_OUTPUT"
+
+      # One list for the labels and the index annotations. It overrides what metadata-action would
+      # derive from the repository settings. Keep it in step with the LABEL block in Dockerfile-native.
+      - name: Image metadata values
+        id: values
+        shell: bash
+        run: |
+          {
+            echo 'list<<METADATA'
+            echo 'org.opencontainers.image.title=Kairos'
+            echo 'org.opencontainers.image.description=Self-hosted uptime and availability monitoring for HTTP, TCP and Docker resources, with outage history, notifications and status pages.'
+            echo 'org.opencontainers.image.url=https://kairos.wenisch.tech'
+            echo 'org.opencontainers.image.documentation=https://kairos.wenisch.tech/docs/quickstart/'
+            echo 'org.opencontainers.image.source=https://github.com/wenisch-tech/Kairos'
+            echo 'org.opencontainers.image.authors=Jean-Fabian Wenisch (https://wenisch.tech)'
+            echo 'org.opencontainers.image.vendor=wenisch.tech'
+            echo 'org.opencontainers.image.licenses=AGPL-3.0-only'
+            echo 'org.opencontainers.image.version=${{ inputs.version }}'
+            echo 'org.opencontainers.image.revision=${{ github.sha }}'
+            echo 'org.opencontainers.image.created=${{ steps.build_meta.outputs.date }}'
+            echo 'org.opencontainers.image.base.name=gcr.io/distroless/base-debian12:nonroot'
+            echo 'org.opencontainers.image.base.digest=${{ steps.base.outputs.digest }}'
+            echo 'METADATA'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Docker metadata (tags, labels, annotations)
+        id: meta
+        uses: docker/metadata-action@v6
+        env:
+          # The pushed image is an index; registries read its description from the index annotations.
+          DOCKER_METADATA_ANNOTATIONS_LEVELS: manifest,index
+        with:
+          images: ${{ inputs.image }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=native-distroless-${{ inputs.version }}
+            type=raw,value=native-distroless-latest
+            type=raw,value=native-distroless-main
+            type=sha,format=short,prefix=native-distroless-sha-
+          labels: ${{ steps.values.outputs.list }}
+          annotations: ${{ steps.values.outputs.list }}
+
       - name: Build native Docker image (linux/amd64, local)
         id: docker_native_build
         continue-on-error: true
@@ -44,10 +96,34 @@ jobs:
           load: true
           platforms: linux/amd64
           tags: ${{ inputs.image }}:native-distroless-${{ inputs.version }}
+          labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             BUILD_DATE=${{ steps.build_meta.outputs.date }}
             BUILD_VERSION=${{ inputs.version }}
             BUILD_REVISION=${{ github.sha }}
+            BASE_IMAGE=${{ steps.base.outputs.image }}
+            BASE_DIGEST=${{ steps.base.outputs.digest }}
+
+      - name: Check image metadata
+        if: steps.docker_native_build.outcome == 'success'
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          labels="$(docker image inspect "${{ inputs.image }}:native-distroless-${{ inputs.version }}" --format '{{json .Config.Labels}}')"
+          missing=0
+          for key in title description url documentation source authors vendor licenses version revision created base.name base.digest; do
+            if [ -z "$(jq -r --arg k "org.opencontainers.image.$key" '.[$k] // ""' <<<"$labels")" ]; then
+              echo "::error::Image label org.opencontainers.image.$key is missing or empty"
+              missing=1
+            fi
+          done
+          licence="$(jq -r '."org.opencontainers.image.licenses" // ""' <<<"$labels")"
+          if [ "$licence" != "AGPL-3.0-only" ]; then
+            echo "::error::Unexpected licence label: $licence"
+            missing=1
+          fi
+          exit "$missing"
 
       - name: Make container check script executable
         run: chmod +x scripts/check-container-endpoints.sh
@@ -189,19 +265,19 @@ jobs:
 
       - name: Push native Docker tags to GHCR
         if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.docker_native_build.outcome == 'success'
-        shell: bash
         continue-on-error: true
-        run: |
-          set -euo pipefail
-          image="${{ inputs.image }}"
-          version="${{ inputs.version }}"
-          short_sha="${GITHUB_SHA::7}"
-
-          docker tag "$image:native-distroless-$version" "$image:native-distroless-latest"
-          docker tag "$image:native-distroless-$version" "$image:native-distroless-main"
-          docker tag "$image:native-distroless-$version" "$image:native-distroless-sha-$short_sha"
-
-          docker push "$image:native-distroless-$version"
-          docker push "$image:native-distroless-latest"
-          docker push "$image:native-distroless-main"
-          docker push "$image:native-distroless-sha-$short_sha"
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile-native
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
+          build-args: |
+            BUILD_DATE=${{ steps.build_meta.outputs.date }}
+            BUILD_VERSION=${{ inputs.version }}
+            BUILD_REVISION=${{ github.sha }}
+            BASE_IMAGE=${{ steps.base.outputs.image }}
+            BASE_DIGEST=${{ steps.base.outputs.digest }}

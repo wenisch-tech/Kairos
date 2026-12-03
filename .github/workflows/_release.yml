@@ -204,7 +204,7 @@ jobs:
 
             ## Signature & Attestation
             This image was signed using [Sigstore Cosign](https://docs.sigstore.dev/cosign/overview/) with keyless signing via GitHub Actions OIDC.
-            A [SLSA provenance attestation](https://slsa.dev/provenance) is attached and visible under the package's **Attestations** tab.
+            A signed [SLSA provenance attestation](https://slsa.dev/provenance) and a signed SBOM (SPDX) of the image are stored with it.
 
             **Verify image signature:**
             ```bash
@@ -213,10 +213,13 @@ jobs:
               --certificate-oidc-issuer="https://token.actions.githubusercontent.com"
             ```
 
-            **Verify build provenance:**
+            **Verify build provenance and image SBOM:**
             ```bash
             gh attestation verify oci://${{ inputs.image }}@${{ inputs.digest }} \
               --repo wenisch-tech/Kairos
+            gh attestation verify oci://${{ inputs.image }}@${{ inputs.digest }} \
+              --repo wenisch-tech/Kairos \
+              --predicate-type https://spdx.dev/Document/v2.3
             ```
 
             **Verify Helm chart signature:**
