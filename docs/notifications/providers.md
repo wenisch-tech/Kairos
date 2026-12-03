@@ -66,7 +66,14 @@ Posts a colored message attachment to a Mattermost channel via an [incoming webh
 |---|---|
 | **Mattermost Incoming Webhook URL** | e.g. `https://mattermost.example.com/hooks/xxxxxxxxxxxxxxxxxxxxxxxxxx` |
 | **Channel override** | Optional. Channel name, or `@username` for a direct message. Requires the webhook to allow overrides |
-| **Username override** | Optional display name for the posting bot |
+| **Username override** | Optional display name for messages. Defaults to `Kairos` |
+
+Messages are posted as **Kairos** with the Kairos logo. Mattermost only applies this if a system admin has enabled both of these under **System Console → Integrations → Integration Management**:
+
+- **Enable integrations to override usernames**
+- **Enable integrations to override profile picture icons**
+
+Otherwise messages appear under the name and picture of the user who created the webhook. The logo is loaded from `https://kairos.wenisch.tech/docs/img/kairos.png`.
 
 - Each message has a markdown headline (so push notifications and email digests show content) plus a colored attachment: **red** for outage start, **green** for resolved.
 - The attachment includes the resource name, type, target, start time, and on recovery the resolution time and **duration**. HTTP(S) targets are linked from the title, and the attachment carries a Kairos footer and timestamp.

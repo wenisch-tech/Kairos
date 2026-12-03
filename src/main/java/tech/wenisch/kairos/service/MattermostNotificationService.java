@@ -28,6 +28,9 @@ public class MattermostNotificationService {
 
     private static final String COLOR_RED = "#FF0000";
     private static final String COLOR_GREEN = "#2ECC71";
+    private static final String DEFAULT_USERNAME = "Kairos";
+    /** Must be publicly reachable: Mattermost loads it, and the Kairos instance may be internal. */
+    private static final String ICON_URL = "https://kairos.wenisch.tech/docs/img/kairos.png";
 
     private final ApplicationTimeService applicationTimeService;
     private final NotificationHttpClientFactory httpClientFactory;
@@ -139,9 +142,9 @@ public class MattermostNotificationService {
         if (provider.getMattermostChannel() != null && !provider.getMattermostChannel().isBlank()) {
             body.put("channel", provider.getMattermostChannel().trim());
         }
-        if (provider.getMattermostUsername() != null && !provider.getMattermostUsername().isBlank()) {
-            body.put("username", provider.getMattermostUsername().trim());
-        }
+        String username = provider.getMattermostUsername();
+        body.put("username", username != null && !username.isBlank() ? username.trim() : DEFAULT_USERNAME);
+        body.put("icon_url", ICON_URL);
         body.put("attachments", List.of(attachment));
         return body;
     }

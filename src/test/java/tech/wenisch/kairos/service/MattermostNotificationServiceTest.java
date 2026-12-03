@@ -45,12 +45,12 @@ class MattermostNotificationServiceTest {
     @SuppressWarnings("unchecked")
     @Test
     void startedMessageIsRichAndRed() {
-        NotificationProvider p = NotificationProvider.builder().mattermostChannel("ops").mattermostUsername("Kairos").build();
+        NotificationProvider p = NotificationProvider.builder().mattermostChannel("ops").mattermostUsername("Monitoring").build();
         Map<String, Object> payload = build(p, NotificationEvent.OUTAGE_STARTED);
 
         assertTrue(((String) payload.get("text")).contains("Outage started: API"));
         assertEquals("ops", payload.get("channel"));
-        assertEquals("Kairos", payload.get("username"));
+        assertEquals("Monitoring", payload.get("username"));
         Map<String, Object> att = ((List<Map<String, Object>>) payload.get("attachments")).get(0);
         assertEquals("#FF0000", att.get("color"));
         assertEquals("https://api.example.com/health", att.get("title_link"));
@@ -63,6 +63,8 @@ class MattermostNotificationServiceTest {
     void endedMessageIsGreenWithDuration() {
         Map<String, Object> payload = build(NotificationProvider.builder().build(), NotificationEvent.OUTAGE_ENDED);
         assertFalse(payload.containsKey("channel"));
+        assertEquals("Kairos", payload.get("username"));
+        assertEquals("https://kairos.wenisch.tech/docs/img/kairos.png", payload.get("icon_url"));
         Map<String, Object> att = ((List<Map<String, Object>>) payload.get("attachments")).get(0);
         assertEquals("#2ECC71", att.get("color"));
         List<Map<String, Object>> fields = (List<Map<String, Object>>) att.get("fields");
