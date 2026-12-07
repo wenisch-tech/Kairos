@@ -20,6 +20,7 @@ import db.migration.V32__repair_availability_percentage_decimal_places_setting;
 import db.migration.V4__backfill_outages_from_history;
 import db.migration.V6__add_check_history_retention_config;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
+import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -49,5 +50,14 @@ public class FlywayMigrationConfig {
                 new V31__add_availability_percentage_decimal_places_setting(),
                 new V32__repair_availability_percentage_decimal_places_setting()
         );
+    }
+
+    // V37 was edited (CLOB -> TEXT) after release; repair realigns the checksum on databases that already applied it.
+    @Bean
+    FlywayMigrationStrategy kairosFlywayRepairThenMigrate() {
+        return flyway -> {
+            flyway.repair();
+            flyway.migrate();
+        };
     }
 }

@@ -6,6 +6,6 @@ CREATE TABLE IF NOT EXISTS trusted_certificate (
     fingerprint_sha256 VARCHAR(95) NOT NULL UNIQUE,
     not_before TIMESTAMP,
     not_after TIMESTAMP,
-    pem CLOB NOT NULL,
+    pem TEXT NOT NULL,
     created_at TIMESTAMP NOT NULL
 );
