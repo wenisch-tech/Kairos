@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.27.2 - 2026-12-07
+
+### [2.27.2](https://github.com/wenisch-tech/Kairos/compare/v2.27.1...v2.27.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* update table type for certs from clob to txt ([d6de4e8](https://github.com/wenisch-tech/Kairos/commit/d6de4e8c5ad803d7f67ab6423306f3dc66926c28))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.27.2
+
+
 ## v2.27.1 - 2026-12-03
 
 ### [2.27.1](https://github.com/wenisch-tech/Kairos/compare/v2.27.0...v2.27.1) (2026-12-03)
