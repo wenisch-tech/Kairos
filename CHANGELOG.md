@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.27.3 - 2026-12-09
+
+### [2.27.3](https://github.com/wenisch-tech/Kairos/compare/v2.27.2...v2.27.3) (2026-12-09)
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.27.3
+
+
 ## v2.27.2 - 2026-12-07
 
 ### [2.27.2](https://github.com/wenisch-tech/Kairos/compare/v2.27.1...v2.27.2) (2026-12-07)
