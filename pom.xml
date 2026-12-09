@@ -20,7 +20,8 @@
 
     <properties>
         <java.version>25</java.version>
-        <tomcat.version>11.0.29</tomcat.version>
+        <hibernate.version>7.4.18.Final</hibernate.version>
+        <tomcat.version>11.0.30</tomcat.version>
         <flyway.version>13.13.0</flyway.version>
         <jackson-2-bom.version>2.23.0</jackson-2-bom.version>
         <jackson-bom.version>3.3.0</jackson-bom.version>
@@ -29,8 +30,8 @@
         <spring-ai.version>2.1.0</spring-ai.version>
         <mcp-sdk.version>2.2.0</mcp-sdk.version>
         <springdoc-openapi.version>3.2.1</springdoc-openapi.version>
-        <native-build-tools.version>1.1.19</native-build-tools.version>
-        <nimbus-jose-jwt.version>10.10</nimbus-jose-jwt.version>
+        <native-build-tools.version>1.1.20</native-build-tools.version>
+        <nimbus-jose-jwt.version>10.11</nimbus-jose-jwt.version>
         <thymeleaf.version>3.1.7.RELEASE</thymeleaf.version>
         <thymeleaf-extras-springsecurity.version>3.1.7.RELEASE</thymeleaf-extras-springsecurity.version>
     </properties>
