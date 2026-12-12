@@ -79,13 +79,13 @@ jobs:
 
       - name: Build for wenisch.tech
         env:
-          SITE_URL: ${{ vars.WP_URL }}/solutions/kairos/docs/
+          SITE_URL: ${{ secrets.WP_URL }}/solutions/kairos/docs/
         run: mkdocs build --strict --site-dir site-wenisch
 
       - name: Deploy to wenisch.tech
         uses: wenisch-tech/stasimo-deploy-action@v1
         with:
-          url: ${{ vars.WP_URL }}
+          url: ${{ secrets.WP_URL }}
           user: ${{ secrets.WP_USER }}
           app-password: ${{ secrets.WP_APP_PASSWORD }}
           mount: kairos
