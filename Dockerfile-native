@@ -43,8 +43,8 @@ ARG BASE_DIGEST
 # unverified: no secrets, e-mail addresses or internal names. This image is not signed.
 LABEL org.opencontainers.image.title="Kairos" \
       org.opencontainers.image.description="Self-hosted uptime and availability monitoring for HTTP, TCP and Docker resources, with outage history, notifications and status pages." \
-      org.opencontainers.image.url="https://kairos.wenisch.tech" \
-      org.opencontainers.image.documentation="https://kairos.wenisch.tech/docs/quickstart/" \
+      org.opencontainers.image.url="https://wenisch.tech/solutions/kairos/" \
+      org.opencontainers.image.documentation="https://wenisch.tech/solutions/kairos/docs/quickstart/" \
       org.opencontainers.image.source="https://github.com/wenisch-tech/Kairos" \
       org.opencontainers.image.authors="Jean-Fabian Wenisch (https://wenisch.tech)" \
       org.opencontainers.image.vendor="wenisch.tech" \
