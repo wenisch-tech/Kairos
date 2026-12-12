@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.27.8 - 2026-12-12
+
+### [2.27.8](https://github.com/wenisch-tech/Kairos/compare/v2.27.7...v2.27.8) (2026-12-12)
+
+
+### Bug Fixes
+
+* point documentation and website links to the wenisch.tech solution pages ([78cda71](https://github.com/wenisch-tech/Kairos/commit/78cda71188786f749dcf408da697f3c211ac251f))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.27.8
+
+
 ## v2.27.7 - 2026-12-12
 
 ### [2.27.7](https://github.com/wenisch-tech/Kairos/compare/v2.27.6...v2.27.7) (2026-12-12)
