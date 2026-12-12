@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.27.7 - 2026-12-12
+
+### [2.27.7](https://github.com/wenisch-tech/Kairos/compare/v2.27.6...v2.27.7) (2026-12-12)
+
+
+### Continuous Integration
+
+* read WP_URL from secrets ([#122](https://github.com/wenisch-tech/Kairos/issues/122)) ([f2fdf33](https://github.com/wenisch-tech/Kairos/commit/f2fdf3326af150877f56c2ad7f0c805e0eab7aa9))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.27.7
+
+
 ## v2.27.5 - 2026-12-10
 
 ### [2.27.5](https://github.com/wenisch-tech/Kairos/compare/v2.27.4...v2.27.5) (2026-12-10)
