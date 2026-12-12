@@ -26,8 +26,8 @@ This Helm chart deploys Kairos to a Kubernetes cluster.
 
 | Resource | Link |
 |---|---|
-| Official Website | [kairos.wenisch.tech](https://kairos.wenisch.tech) |
-| Documentation | [kairos.wenisch.tech/docs](https://kairos.wenisch.tech/docs) |
+| Official Website | [wenisch.tech/solutions/kairos](https://wenisch.tech/solutions/kairos/) |
+| Documentation | [wenisch.tech/solutions/kairos/docs](https://wenisch.tech/solutions/kairos/docs/) |
 | GitHub Repository | [github.com/wenisch-tech/Kairos](https://github.com/wenisch-tech/Kairos) |
 
 ## Prerequisites

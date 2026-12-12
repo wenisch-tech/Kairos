@@ -15,8 +15,8 @@ ARG BASE_DIGEST
 # unverified: no secrets, e-mail addresses or internal names. Origin is proven by the signature.
 LABEL org.opencontainers.image.title="Kairos" \
       org.opencontainers.image.description="Self-hosted uptime and availability monitoring for HTTP, TCP and Docker resources, with outage history, notifications and status pages." \
-      org.opencontainers.image.url="https://kairos.wenisch.tech" \
-      org.opencontainers.image.documentation="https://kairos.wenisch.tech/docs/quickstart/" \
+      org.opencontainers.image.url="https://wenisch.tech/solutions/kairos/" \
+      org.opencontainers.image.documentation="https://wenisch.tech/solutions/kairos/docs/quickstart/" \
       org.opencontainers.image.source="https://github.com/wenisch-tech/Kairos" \
       org.opencontainers.image.authors="Jean-Fabian Wenisch (https://wenisch.tech)" \
       org.opencontainers.image.vendor="wenisch.tech" \
@@ -26,7 +26,7 @@ LABEL org.opencontainers.image.title="Kairos" \
       org.opencontainers.image.created="${BUILD_DATE}" \
       org.opencontainers.image.base.name="cgr.dev/chainguard/jre:latest" \
       org.opencontainers.image.base.digest="${BASE_DIGEST}" \
-      tech.wenisch.image.verify="https://kairos.wenisch.tech/docs/quickstart/#image-metadata-and-verification"
+      tech.wenisch.image.verify="https://wenisch.tech/solutions/kairos/docs/quickstart/#image-metadata-and-verification"
 
 # Runtime-only image: Docker/OCI checks use registry HTTPS APIs.
 # No Docker daemon, Docker CLI, or Podman tooling is included.

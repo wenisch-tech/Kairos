@@ -64,7 +64,7 @@ class MattermostNotificationServiceTest {
         Map<String, Object> payload = build(NotificationProvider.builder().build(), NotificationEvent.OUTAGE_ENDED);
         assertFalse(payload.containsKey("channel"));
         assertEquals("Kairos", payload.get("username"));
-        assertEquals("https://kairos.wenisch.tech/docs/img/kairos.png", payload.get("icon_url"));
+        assertEquals("https://wenisch.tech/solutions/kairos/docs/img/kairos.png", payload.get("icon_url"));
         Map<String, Object> att = ((List<Map<String, Object>>) payload.get("attachments")).get(0);
         assertEquals("#2ECC71", att.get("color"));
         List<Map<String, Object>> fields = (List<Map<String, Object>>) att.get("fields");

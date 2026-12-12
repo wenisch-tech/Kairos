@@ -30,7 +30,7 @@ public class MattermostNotificationService {
     private static final String COLOR_GREEN = "#2ECC71";
     private static final String DEFAULT_USERNAME = "Kairos";
     /** Must be publicly reachable: Mattermost loads it, and the Kairos instance may be internal. */
-    private static final String ICON_URL = "https://kairos.wenisch.tech/docs/img/kairos.png";
+    private static final String ICON_URL = "https://wenisch.tech/solutions/kairos/docs/img/kairos.png";
 
     private final ApplicationTimeService applicationTimeService;
     private final NotificationHttpClientFactory httpClientFactory;

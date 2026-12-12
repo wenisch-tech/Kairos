@@ -73,7 +73,7 @@ Messages are posted as **Kairos** with the Kairos logo. Mattermost only applies 
 - **Enable integrations to override usernames**
 - **Enable integrations to override profile picture icons**
 
-Otherwise messages appear under the name and picture of the user who created the webhook. The logo is loaded from `https://kairos.wenisch.tech/docs/img/kairos.png`.
+Otherwise messages appear under the name and picture of the user who created the webhook. The logo is loaded from `https://wenisch.tech/solutions/kairos/docs/img/kairos.png`.
 
 - Each message has a markdown headline (so push notifications and email digests show content) plus a colored attachment: **red** for outage start, **green** for resolved.
 - The attachment includes the resource name, type, target, start time, and on recovery the resolution time and **duration**. HTTP(S) targets are linked from the title, and the attachment carries a Kairos footer and timestamp.

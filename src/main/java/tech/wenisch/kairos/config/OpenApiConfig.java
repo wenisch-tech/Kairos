@@ -50,14 +50,14 @@ public class OpenApiConfig {
                                 or use an API key JWT created in **Admin -> API Keys** as `Authorization: Bearer <token>`.
 
                                 ### Links
-                                - [Official Website](https://kairos.wenisch.tech)
-                                - [Documentation](https://kairos.wenisch.tech/docs)
+                                - [Official Website](https://wenisch.tech/solutions/kairos/)
+                                - [Documentation](https://wenisch.tech/solutions/kairos/docs/)
                                 - [Source Code](https://github.com/wenisch-tech/Kairos)
                                 """)
                         .version("1.0.0")
                         .contact(new Contact()
                                 .name("Official Website")
-                                .url("https://kairos.wenisch.tech"))
+                                .url("https://wenisch.tech/solutions/kairos/"))
                         .license(new License()
                                 .name("GNU AGPL v3.0")
                                 .url("https://github.com/wenisch-tech/Kairos/blob/main/LICENSE.md")))
@@ -74,7 +74,7 @@ public class OpenApiConfig {
                                 .description("Scoped bearer JWT created in Admin -> API Keys. See the API key guide for permission requirements.")))
                 .externalDocs(new ExternalDocumentation()
                         .description("Documentation")
-                        .url("https://kairos.wenisch.tech/docs"))
+                        .url("https://wenisch.tech/solutions/kairos/docs/"))
                 .addSecurityItem(new SecurityRequirement()
                         .addList(cookieScheme)
                         .addList(apiKeyScheme));

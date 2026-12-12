@@ -10,7 +10,7 @@ keywords:
   - availability
   - docker
   - http
-home: https://kairos.wenisch.tech
+home: https://wenisch.tech/solutions/kairos/
 icon: https://raw.githubusercontent.com/wenisch-tech/Kairos/main/src/main/resources/static/img/kairos.png
 sources:
   - https://github.com/wenisch-tech/Kairos
@@ -33,9 +33,9 @@ annotations:
       image: ghcr.io/wenisch-tech/kairos:latest
   artifacthub.io/links: |
     - name: Official Website
-      url: https://kairos.wenisch.tech
+      url: https://wenisch.tech/solutions/kairos/
     - name: Documentation
-      url: https://kairos.wenisch.tech/docs
+      url: https://wenisch.tech/solutions/kairos/docs/
     - name: GitHub Repository
       url: https://github.com/wenisch-tech/Kairos
     - name: Changelog
