@@ -1,6 +1,6 @@
 site_name: Kairos Documentation
 site_description: Documentation for Kairos uptime monitoring
-site_url: https://wenisch-tech.github.io/Kairos/
+site_url: !ENV [SITE_URL, 'https://wenisch-tech.github.io/Kairos/']
 repo_url: https://github.com/wenisch-tech/Kairos
 repo_name: wenisch-tech/Kairos
 docs_dir: docs
