@@ -78,6 +78,12 @@ Otherwise messages appear under the name and picture of the user who created the
 - Each message has a markdown headline (so push notifications and email digests show content) plus a colored attachment: **red** for outage start, **green** for resolved.
 - The attachment includes the resource name, type, target, start time, and on recovery the resolution time and **duration**. HTTP(S) targets are linked from the title, and the attachment carries a Kairos footer and timestamp.
 
+### Grouped outage messages
+
+Outages that happen together are combined: Kairos waits until no further outage event has arrived for 30 seconds (at most 2 minutes) and then posts one message listing all affected resources, for example "10 outages started". Recoveries are grouped the same way. A single outage looks as described above, delayed by the same wait.
+
+The waiting times can be changed with `KAIROS_NOTIFICATIONS_GROUP_WAIT` and `KAIROS_NOTIFICATIONS_GROUP_MAX_WAIT` (for example `10s`, `5m`; `0s` disables the wait).
+
 **How to get the webhook URL:** in Mattermost open **Integrations → Incoming Webhooks → Add Incoming Webhook**, pick a channel and copy the URL.
 
 ---

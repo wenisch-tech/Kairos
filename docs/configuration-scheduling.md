@@ -18,6 +18,7 @@ Settings are managed in **Admin -> Resource Types**.
 |------------------------|-----------------------|---------------------|
 | DOCKER_REPOSITORY | 60 minutes | 1 thread |
 | OPENSHIFT_ROUTE | 60 minutes | 1 thread |
+| KUBERNETES_INGRESS | 60 minutes | 1 thread |
 | LITELLM | 5 minutes | 1 thread |
 
 Settings are managed in **Admin -> Resource Discovery**.
@@ -146,3 +147,18 @@ Notes:
 - `/health` only reports the underlying provider models, so Kairos also reads `GET {url}/model/info` (best effort) and lists every configured model name/alias, using the health of the deployment it routes to. If the token cannot access `/model/info`, only the `/health` models are shown.
 - Models served by several deployments with the same name are listed as `model (api_base)`.
 - `LITELLM_MODEL` resources are managed by discovery only and cannot be added manually.
+
+## KUBERNETES_INGRESS Discovery Behavior
+
+`KUBERNETES_INGRESS` sync works like `OPENSHIFT_ROUTE`, but reads the `Ingress` objects (`networking.k8s.io/v1`) of all accessible namespaces. Use the Kubernetes API URL as target and a service account token as `BEARER` credential. The account needs `list` on `namespaces` and `ingresses`.
+
+- Each rule host becomes an `HTTP` resource named `{namespace}/{ingress}`, with the host appended if the ingress has several.
+- Hosts listed under `spec.tls` are checked via `https`, all others via `http`. The root of the host is checked; rule paths are ignored.
+- Rules without a host and wildcard hosts are skipped.
+- **Only scrape tagged resources** works as for routes:
+
+```bash
+kubectl annotate ingress <ingress-name> -n <namespace> kairos.wenisch.tech/scrape=true
+```
+
+If the cluster API cannot be listed, both discovery types keep the existing resources instead of removing them.

@@ -41,7 +41,7 @@
                         <div class="mb-4">
                             <label class="ui-form-label">Target</label>
                             <input type="text" class="ui-form-control" name="target" required maxlength="1000" th:value="${discovery.target}">
-                            <div class="ui-form-text">Docker: registry namespace, for example ghcr.io/owner. OpenShift: API URL. LiteLLM: proxy base URL, for example https://litellm.example.com (models come from <code>/health</code>; the token is a bearer credential matching this URL).</div>
+                            <div class="ui-form-text">Docker: registry namespace, for example ghcr.io/owner. OpenShift routes / Kubernetes ingresses: cluster API URL. LiteLLM: proxy base URL, for example https://litellm.example.com (models come from <code>/health</code>; the token is a bearer credential matching this URL).</div>
                         </div>
                         <div class="ui-form-check mb-4">
                             <input class="ui-form-check-input" type="checkbox" id="skipTLS" name="skipTLS" value="true"
@@ -57,7 +57,7 @@
                             <input class="ui-form-check-input" type="checkbox" id="onlyTaggedResources" name="onlyTaggedResources" value="true"
                                    th:checked="${discovery.onlyTaggedResources}">
                             <label class="ui-form-check-label" for="onlyTaggedResources">Only scrape tagged resources
-                                <small class="text-muted block">When enabled, only OpenShift routes with annotation <code>kairos.wenisch.tech/scrape: "true"</code> are discovered.</small>
+                                <small class="text-muted block">When enabled, only OpenShift routes / Kubernetes ingresses with annotation <code>kairos.wenisch.tech/scrape: "true"</code> are discovered.</small>
                             </label>
                         </div>
                         <div class="ui-form-check mb-4">
