@@ -2,8 +2,8 @@ apiVersion: v2
 name: kairos
 description: A self-hosted uptime and availability monitoring application
 type: application
-version: 2.27.9
-appVersion: "2.27.9"
+version: 2.28.0
+appVersion: "2.28.0"
 keywords:
   - monitoring
   - uptime

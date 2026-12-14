@@ -1,5 +1,24 @@
 # Changelog
 
+## v2.28.0 - 2026-12-14
+
+## [2.28.0](https://github.com/wenisch-tech/Kairos/compare/v2.27.9...v2.28.0) (2026-12-14)
+
+
+### Features
+
+* added kubernetes ingress discovery ([3993699](https://github.com/wenisch-tech/Kairos/commit/3993699dfa193b794fabd621a09aee1fa82862b6))
+
+
+### Bug Fixes
+
+* fixed behaviour upon deletion of discovery service ([56fbee5](https://github.com/wenisch-tech/Kairos/commit/56fbee5e65a39649d83289292b709486e1b434a6))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.28.0
+
+
 ## v2.27.9 - 2026-12-14
 
 ### [2.27.9](https://github.com/wenisch-tech/Kairos/compare/v2.27.8...v2.27.9) (2026-12-14)
