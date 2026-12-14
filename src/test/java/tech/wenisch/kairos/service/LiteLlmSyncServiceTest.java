@@ -54,7 +54,7 @@ class LiteLlmSyncServiceTest {
     }
 
     @Test
-    void addsAliasesFromModelInfoWithHealthOfTheirTarget() throws Exception {
+    void replacesProviderModelsWithAliasesFromModelInfo() throws Exception {
         String health = """
                 {"healthy_endpoints":[{"model":"openai/gpt-4o","api_base":"https://a"}],
                  "unhealthy_endpoints":[{"model":"anthropic/claude","error":"boom"}]}
@@ -65,11 +65,26 @@ class LiteLlmSyncServiceTest {
                  {"model_name":"smart","litellm_params":{"model":"anthropic/claude"}}]}
                 """;
         List<LiteLlmSyncService.ModelHealth> models = service.parseHealth(health, service.parseModelInfo(info));
-        assertEquals(4, models.size());
+        assertEquals(2, models.size());
         var byName = new java.util.HashMap<String, LiteLlmSyncService.ModelHealth>();
         models.forEach(m -> byName.put(m.name(), m));
         assertTrue(byName.get("fast").healthy());
         assertFalse(byName.get("smart").healthy());
         assertEquals("boom", byName.get("smart").message());
+    }
+
+    @Test
+    void keepsProviderModelOnlyWithoutConfiguredName() throws Exception {
+        String health = """
+                {"healthy_endpoints":[{"model":"hosted_vllm/gemma","api_base":"https://a"},
+                                      {"model":"hosted_vllm/qwen","api_base":"https://a"}],
+                 "unhealthy_endpoints":[]}
+                """;
+        String info = """
+                {"data":[{"model_name":"gemma","litellm_params":{"model":"hosted_vllm/gemma","api_base":"https://a"}}]}
+                """;
+        List<LiteLlmSyncService.ModelHealth> models = service.parseHealth(health, service.parseModelInfo(info));
+        assertEquals(List.of("gemma", "hosted_vllm/qwen"),
+                models.stream().map(LiteLlmSyncService.ModelHealth::name).toList());
     }
 }

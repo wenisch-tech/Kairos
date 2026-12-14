@@ -210,10 +210,11 @@ public class LiteLlmSyncService {
     }
 
     /**
-     * Like {@link #parseHealth(String)}, but additionally exposes every configured model name /
-     * alias from {@code /model/info}. {@code /health} only reports the underlying provider model
-     * (e.g. {@code openai/gpt-4o}), so an alias such as {@code my-fast-model} would otherwise be
-     * missing. An alias inherits the health of the deployment it routes to.
+     * Like {@link #parseHealth(String)}, but lists the configured model names / aliases from
+     * {@code /model/info}. {@code /health} only reports the underlying provider model
+     * (e.g. {@code hosted_vllm/gemma}); such an entry is replaced by the alias (e.g. {@code gemma})
+     * and only kept if no name is configured for it. An alias inherits the health of the
+     * deployment it routes to.
      */
     List<ModelHealth> parseHealth(String body, List<Deployment> deployments) throws Exception {
         JsonNode root = objectMapper.readTree(body);
@@ -238,7 +239,9 @@ public class LiteLlmSyncService {
             }
         }
 
-        raw.addAll(aliasesFor(raw, deployments));
+        List<ModelHealth> aliases = aliasesFor(raw, deployments);
+        raw.removeIf(h -> isReplacedByAlias(h, deployments));
+        raw.addAll(aliases);
 
         Map<String, Integer> nameCounts = new HashMap<>();
         raw.forEach(m -> nameCounts.merge(m.name().toLowerCase(Locale.ROOT), 1, Integer::sum));
@@ -265,19 +268,24 @@ public class LiteLlmSyncService {
             if (d.model() == null) continue;
             if (!seen.add((d.name() + "|" + d.model() + "|" + d.apiBase()).toLowerCase(Locale.ROOT))) continue;
             if (known.contains(d.name().toLowerCase(Locale.ROOT)) && !isAliasOf(d, health)) continue;
-            List<ModelHealth> matches = new ArrayList<>();
-            for (ModelHealth h : health) {
-                if (h.model() != null && h.model().equalsIgnoreCase(d.model())
-                        && (blank(d.apiBase()) || blank(h.apiBase()) || d.apiBase().equalsIgnoreCase(h.apiBase()))) {
-                    matches.add(h);
-                }
-            }
+            List<ModelHealth> matches = health.stream().filter(h -> routesTo(d, h)).toList();
             if (matches.isEmpty()) continue; // not covered by /health -> status unknown
             ModelHealth bad = matches.stream().filter(h -> !h.healthy()).findFirst().orElse(null);
             extra.add(new ModelHealth(d.name(), d.apiBase() != null ? d.apiBase() : matches.get(0).apiBase(),
                     bad == null, bad == null ? "Healthy" : bad.message(), d.model()));
         }
         return extra;
+    }
+
+    /** True if the entry is only known under its provider model, but has configured names. */
+    private static boolean isReplacedByAlias(ModelHealth h, List<Deployment> deployments) {
+        List<Deployment> covering = deployments.stream().filter(d -> routesTo(d, h)).toList();
+        return !covering.isEmpty() && covering.stream().noneMatch(d -> d.name().equalsIgnoreCase(h.name()));
+    }
+
+    private static boolean routesTo(Deployment d, ModelHealth h) {
+        return h.model() != null && h.model().equalsIgnoreCase(d.model())
+                && (blank(d.apiBase()) || blank(h.apiBase()) || d.apiBase().equalsIgnoreCase(h.apiBase()));
     }
 
     private static boolean isAliasOf(Deployment d, List<ModelHealth> health) {
