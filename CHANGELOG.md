@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.27.9 - 2026-12-14
+
+### [2.27.9](https://github.com/wenisch-tech/Kairos/compare/v2.27.8...v2.27.9) (2026-12-14)
+
+
+### Bug Fixes
+
+* fixed handling of alias models when litellm discovery is used ([fc1b08e](https://github.com/wenisch-tech/Kairos/commit/fc1b08e74e98e09ce16c4c60b20fe0c5b2ff27da))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.27.9
+
+
 ## v2.27.8 - 2026-12-12
 
 ### [2.27.8](https://github.com/wenisch-tech/Kairos/compare/v2.27.7...v2.27.8) (2026-12-12)
