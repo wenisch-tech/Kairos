@@ -5,9 +5,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,6 +42,7 @@ public class ResourceDiscoveryManagementService {
     private final CheckResultRepository checkResultRepository;
     private final OutageRepository outageRepository;
     private final ApplicationTimeService applicationTimeService;
+    private final ResourceService resourceService;
 
     // ── CRUD ────────────────────────────────────────────────────────────────
 
@@ -67,7 +71,12 @@ public class ResourceDiscoveryManagementService {
     @Transactional
     public void delete(Long id) {
         discoveryRepository.findById(id).ifPresent(discovery -> {
-            deleteManagedDockerResources(discovery);
+            if (discovery.getType() == DiscoveryServiceType.OPENSHIFT_ROUTE
+                    || discovery.getType() == DiscoveryServiceType.KUBERNETES_INGRESS) {
+                deleteManagedClusterResources(discovery);
+            } else {
+                deleteManagedDockerResources(discovery);
+            }
             discoveryRepository.delete(discovery);
         });
     }
@@ -151,6 +160,47 @@ public class ResourceDiscoveryManagementService {
                 return;
             }
         }
+    }
+
+    /**
+     * Removes the HTTP resources of a route / ingress discovery together with its group and
+     * namespace sub-groups. Resources another discovery also lists are only detached.
+     */
+    private void deleteManagedClusterResources(ResourceDiscovery discovery) {
+        String groupName = managedGroupName(discovery);
+        Set<String> otherNames = discoveryRepository.findAll().stream()
+                .filter(other -> !other.getId().equals(discovery.getId()))
+                .map(other -> managedGroupName(other).toLowerCase(Locale.ROOT))
+                .collect(Collectors.toSet());
+        if (otherNames.contains(groupName.toLowerCase(Locale.ROOT))) {
+            return; // another discovery still manages this group
+        }
+
+        resourceGroupRepository.findByNameIgnoreCase(groupName).ifPresent(mainGroup -> {
+            String prefix = groupName.toLowerCase(Locale.ROOT) + "/";
+            Predicate<ResourceGroup> isOwnGroup = group -> {
+                String name = group.getName().toLowerCase(Locale.ROOT);
+                return name.equals(groupName.toLowerCase(Locale.ROOT))
+                        || (name.startsWith(prefix) && !otherNames.contains(name));
+            };
+
+            for (var resource : resourceRepository
+                    .findByGroups_IdAndResourceType(mainGroup.getId(), ResourceType.HTTP)) {
+                boolean shared = resource.getGroups().stream()
+                        .anyMatch(group -> otherNames.contains(group.getName().toLowerCase(Locale.ROOT)));
+                if (shared) {
+                    resource.getGroups().removeIf(isOwnGroup);
+                    resourceRepository.save(resource);
+                } else {
+                    resourceService.delete(resource.getId());
+                }
+            }
+
+            resourceGroupRepository.findAll().stream()
+                    .filter(isOwnGroup)
+                    .filter(group -> resourceRepository.findByGroups_Id(group.getId()).isEmpty())
+                    .forEach(resourceGroupRepository::delete);
+        });
     }
 
     private void deleteManagedDockerResources(ResourceDiscovery discovery) {

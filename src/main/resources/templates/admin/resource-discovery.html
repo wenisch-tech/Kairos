@@ -50,7 +50,7 @@
                                     <button type="submit" class="ui-btn ui-btn-outline-primary ui-btn-sm" aria-label="Refresh cw"><i class="" data-icon="refresh-cw" aria-hidden="true"></i></button>
                                 </form>
                                 <form th:action="@{/admin/resource-discovery/delete/{id}(id=${discovery.id})}" method="post" class="inline"
-                                      onsubmit="return confirm('Delete this discovery service and all managed Docker resources?')">
+                                      onsubmit="return confirm('Delete this discovery service and all resources it discovered?')">
                                     <button type="submit" class="ui-btn ui-btn-danger ui-btn-sm" aria-label="Delete"><i class="" data-icon="trash-2" aria-hidden="true"></i></button>
                                 </form>
                             </td>
