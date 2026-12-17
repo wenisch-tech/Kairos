@@ -129,9 +129,9 @@
                             <input class="ui-form-check-input" type="checkbox" id="faviconEnabled"
                                    name="faviconEnabled" th:checked="${faviconEnabled}">
                             <label class="ui-form-check-label" for="faviconEnabled">
-                                Show favicons of HTTPS resources
+                                Show favicons of HTTP(S) resources
                             </label>
-                            <div class="ui-form-text">Kairos fetches the favicon from each HTTPS target and shows it instead of the type icon. This causes additional requests to your targets.</div>
+                            <div class="ui-form-text">Kairos fetches the favicon from each HTTP or HTTPS target and shows it instead of the type icon. This causes additional requests to your targets.</div>
                         </div>
                         <div class="mb-4">
                             <label for="faviconRefreshIntervalMinutes" class="ui-form-label">Favicon refresh interval (minutes)</label>

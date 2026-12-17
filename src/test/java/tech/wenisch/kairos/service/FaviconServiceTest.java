@@ -221,6 +221,52 @@ class FaviconServiceTest {
     }
 
     @Test
+    void fetchesIconsOfPlainHttpTargetsSuchAsLocalhost() throws Exception {
+        com.sun.net.httpserver.HttpServer plain = com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        plain.createContext("/", exchange -> {
+            byte[] body = exchange.getRequestURI().getPath().equals("/")
+                    ? "<link rel=icon href=/i.png>".getBytes(StandardCharsets.UTF_8) : PNG;
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        plain.start();
+        try {
+            MonitoredResource local = MonitoredResource.builder().id(1L).name("Local").resourceType(ResourceType.HTTP)
+                    .target("http://127.0.0.1:" + plain.getAddress().getPort() + "/").build();
+
+            service.refresh(local, uri -> HttpClient.newHttpClient());
+
+            assertThat(stored.get().getContent()).isEqualTo(PNG);
+        } finally {
+            plain.stop(0);
+        }
+    }
+
+    @Test
+    void downscalesLargeRasterIconsInsteadOfRejectingThem() throws Exception {
+        java.awt.image.BufferedImage big = new java.awt.image.BufferedImage(900, 900, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.util.Random random = new java.util.Random(1);
+        for (int x = 0; x < 900; x++) {
+            for (int y = 0; y < 900; y++) {
+                big.setRGB(x, y, 0xFF000000 | random.nextInt(0xFFFFFF));
+            }
+        }
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(big, "png", out);
+        assertThat(out.size()).isGreaterThan(ResourceFavicon.MAX_BYTES);
+        page("<link rel=icon href=/big.png>");
+        route("/big.png", out.toByteArray());
+
+        service.refresh(resource("/"), clients);
+
+        assertThat(stored.get().getContentType()).isEqualTo("image/png");
+        assertThat(stored.get().getContent().length).isBetween(1, ResourceFavicon.MAX_BYTES);
+        java.awt.image.BufferedImage small = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(stored.get().getContent()));
+        assertThat(small.getWidth()).isEqualTo(64);
+    }
+
+    @Test
     void doesNothingWhenDisabled() {
         config.setFaviconEnabled(false);
         service.refresh(resource("/"), clients);

@@ -43,7 +43,7 @@ import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Fetches and caches the favicons of HTTPS resources, at most once per configured interval. */
+/** Fetches and caches the favicons of HTTP and HTTPS resources, at most once per configured interval. */
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -168,12 +168,19 @@ public class FaviconService {
         boolean transientError = false;
         for (URI candidate : candidates) {
             try {
-                // One byte more than allowed, to detect oversized files.
-                Fetched icon = get(candidate, target, clientFactory, ResourceFavicon.MAX_BYTES + 1);
+                // Large raster icons are common (some sites serve megabyte-sized PNGs); they are downscaled below.
+                Fetched icon = get(candidate, target, clientFactory, MAX_DOWNLOAD_BYTES + 1);
                 if (icon.status() / 100 == 2) {
-                    String type = detectImageType(icon.body());
-                    if (type != null && icon.body().length <= ResourceFavicon.MAX_BYTES) {
-                        entry.setContent(icon.body());
+                    byte[] body = icon.body();
+                    String type = body.length <= MAX_DOWNLOAD_BYTES ? detectImageType(body) : null;
+                    if (type != null && body.length > ResourceFavicon.MAX_BYTES) {
+                        body = shrink(body, type);
+                    }
+                    if (type != null && body != null && body.length <= ResourceFavicon.MAX_BYTES) {
+                        if (body != icon.body()) {
+                            type = "image/png";
+                        }
+                        entry.setContent(body);
                         entry.setContentType(type);
                         entry.setFetchedAt(applicationTimeService.now());
                         return true;
@@ -228,7 +235,7 @@ public class FaviconService {
         Set<URI> candidates = new LinkedHashSet<>(icons);
         candidates.addAll(touchIcons);
         List<URI> result = new ArrayList<>(candidates.stream()
-                .filter(FaviconService::isHttps)
+                .filter(uri -> isAllowed(uri, page.uri()))
                 .limit(MAX_CANDIDATES)
                 .toList());
         URI fallback = page.uri().resolve("/favicon.ico");
@@ -242,8 +249,8 @@ public class FaviconService {
     private Fetched get(URI uri, URI target, Function<URI, HttpClient> clientFactory, int limit) throws Exception {
         URI current = uri;
         for (int redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
-            if (!isHttps(current) || current.getHost() == null) {
-                throw new IllegalArgumentException("Only HTTPS URLs are fetched: " + current);
+            if (!isAllowed(current, target) || current.getHost() == null) {
+                throw new IllegalArgumentException("URL not allowed for favicon fetching: " + current);
             }
             // Some sites reject the default Java user agent.
             HttpRequest.Builder request = HttpRequest.newBuilder().uri(current).timeout(TIMEOUT)
@@ -276,6 +283,49 @@ public class FaviconService {
             }
         }
         throw new IllegalStateException("Too many redirects: " + uri);
+    }
+
+    /** Icons are shown at 16 px; this leaves room for high-density screens. */
+    private static final int SHRUNK_SIZE = 64;
+
+    /** Scales a PNG, JPEG or GIF that is too big down to a small PNG; null if that is not possible (e.g. SVG, ICO). */
+    static byte[] shrink(byte[] data, String type) {
+        if (!"image/png".equals(type) && !"image/jpeg".equals(type) && !"image/gif".equals(type)) {
+            return null;
+        }
+        try {
+            java.awt.image.BufferedImage source = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(data));
+            if (source == null || source.getWidth() <= 0 || source.getHeight() <= 0) {
+                return null;
+            }
+            double scale = Math.min(1.0, (double) SHRUNK_SIZE / Math.max(source.getWidth(), source.getHeight()));
+            int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
+            int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
+            java.awt.image.BufferedImage current = source;
+            // Halve repeatedly before the final step; a single large jump looks jagged.
+            while (current.getWidth() / 2 >= width && current.getHeight() / 2 >= height) {
+                current = resample(current, current.getWidth() / 2, current.getHeight() / 2);
+            }
+            current = resample(current, width, height);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            return javax.imageio.ImageIO.write(current, "png", out) ? out.toByteArray() : null;
+        } catch (Exception | LinkageError ex) {
+            log.debug("Unable to downscale favicon: {}", ex.getMessage());
+            return null;
+        }
+    }
+
+    private static java.awt.image.BufferedImage resample(java.awt.image.BufferedImage image, int width, int height) {
+        java.awt.image.BufferedImage target = new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D graphics = target.createGraphics();
+        try {
+            graphics.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            graphics.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.drawImage(image, 0, 0, width, height, null);
+        } finally {
+            graphics.dispose();
+        }
+        return target;
     }
 
     /** Determines the image type from the bytes; server headers are not trusted. */
@@ -323,13 +373,20 @@ public class FaviconService {
 
     private static boolean isEligible(MonitoredResource resource) {
         String target = resource.getTarget();
-        return resource.getResourceType() == ResourceType.HTTP
-                && target != null && target.regionMatches(true, 0, "https://", 0, 8);
+        return resource.getResourceType() == ResourceType.HTTP && target != null
+                && (target.regionMatches(true, 0, "https://", 0, 8) || target.regionMatches(true, 0, "http://", 0, 7));
+    }
+
+    /** HTTPS is always fine; plain HTTP only when the monitored target itself is plain HTTP (e.g. localhost or an intranet). */
+    private static boolean isAllowed(URI uri, URI target) {
+        return isHttps(uri) || ("http".equalsIgnoreCase(uri.getScheme()) && !isHttps(target));
     }
 
     private static boolean isHttps(URI uri) {
         return "https".equalsIgnoreCase(uri.getScheme());
     }
+
+    private static final int MAX_DOWNLOAD_BYTES = 4 * 1024 * 1024;
 
     private static ThreadPoolExecutor createExecutor() {
         ThreadPoolExecutor pool = new ThreadPoolExecutor(2, 2, 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(500),
