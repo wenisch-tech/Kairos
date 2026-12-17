@@ -150,6 +150,15 @@ public class DataInitializer implements ApplicationRunner {
             log.info("Created default DiscoveryServiceConfig for KUBERNETES_INGRESS");
         }
 
+        if (discoveryServiceConfigRepository.findByTypeName("KUBERNETES_SERVICE").isEmpty()) {
+            discoveryServiceConfigRepository.save(DiscoveryServiceConfig.builder()
+                    .typeName("KUBERNETES_SERVICE")
+                    .syncIntervalMinutes(60)
+                    .parallelism(1)
+                    .build());
+            log.info("Created default DiscoveryServiceConfig for KUBERNETES_SERVICE");
+        }
+
         if (discoveryServiceConfigRepository.findByTypeName("LITELLM").isEmpty()) {
             discoveryServiceConfigRepository.save(DiscoveryServiceConfig.builder()
                     .typeName("LITELLM")

@@ -72,7 +72,8 @@ public class ResourceDiscoveryManagementService {
     public void delete(Long id) {
         discoveryRepository.findById(id).ifPresent(discovery -> {
             if (discovery.getType() == DiscoveryServiceType.OPENSHIFT_ROUTE
-                    || discovery.getType() == DiscoveryServiceType.KUBERNETES_INGRESS) {
+                    || discovery.getType() == DiscoveryServiceType.KUBERNETES_INGRESS
+                    || discovery.getType() == DiscoveryServiceType.KUBERNETES_SERVICE) {
                 deleteManagedClusterResources(discovery);
             } else {
                 deleteManagedDockerResources(discovery);

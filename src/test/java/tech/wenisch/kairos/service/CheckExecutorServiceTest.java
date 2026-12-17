@@ -75,6 +75,9 @@ class CheckExecutorServiceTest {
     private KubernetesIngressSyncService kubernetesIngressSyncService;
 
     @Mock
+    private KubernetesServiceSyncService kubernetesServiceSyncService;
+
+    @Mock
     private CheckAuditService checkAuditService;
 
     @Mock
@@ -95,6 +98,7 @@ class CheckExecutorServiceTest {
                 openshiftRouteSyncService,
                 liteLlmSyncService,
                 kubernetesIngressSyncService,
+                kubernetesServiceSyncService,
                 resourceStatusStreamService,
                 resourceRepository,
                 configRepository,

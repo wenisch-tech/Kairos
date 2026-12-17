@@ -43,6 +43,7 @@ public class CheckExecutorService {
     private final OpenshiftRouteSyncService openshiftRouteSyncService;
     private final LiteLlmSyncService liteLlmSyncService;
     private final KubernetesIngressSyncService kubernetesIngressSyncService;
+    private final KubernetesServiceSyncService kubernetesServiceSyncService;
     private final ResourceStatusStreamService resourceStatusStreamService;
     private final MonitoredResourceRepository resourceRepository;
     private final ResourceTypeConfigRepository configRepository;
@@ -66,6 +67,7 @@ public class CheckExecutorService {
             OpenshiftRouteSyncService openshiftRouteSyncService,
             LiteLlmSyncService liteLlmSyncService,
             KubernetesIngressSyncService kubernetesIngressSyncService,
+            KubernetesServiceSyncService kubernetesServiceSyncService,
             ResourceStatusStreamService resourceStatusStreamService,
             MonitoredResourceRepository resourceRepository,
             ResourceTypeConfigRepository configRepository,
@@ -83,6 +85,7 @@ public class CheckExecutorService {
         this.openshiftRouteSyncService = openshiftRouteSyncService;
         this.liteLlmSyncService = liteLlmSyncService;
         this.kubernetesIngressSyncService = kubernetesIngressSyncService;
+        this.kubernetesServiceSyncService = kubernetesServiceSyncService;
         this.resourceStatusStreamService = resourceStatusStreamService;
         this.resourceRepository = resourceRepository;
         this.configRepository = configRepository;
@@ -359,6 +362,8 @@ public class CheckExecutorService {
                 openshiftRouteSyncService.sync(discovery);
             } else if (discovery.getType() == DiscoveryServiceType.KUBERNETES_INGRESS) {
                 kubernetesIngressSyncService.sync(discovery);
+            } else if (discovery.getType() == DiscoveryServiceType.KUBERNETES_SERVICE) {
+                kubernetesServiceSyncService.sync(discovery);
             } else if (discovery.getType() == DiscoveryServiceType.LITELLM) {
                 liteLlmSyncService.sync(discovery);
             }

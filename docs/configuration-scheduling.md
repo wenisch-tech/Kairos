@@ -19,6 +19,7 @@ Settings are managed in **Admin -> Resource Types**.
 | DOCKER_REPOSITORY | 60 minutes | 1 thread |
 | OPENSHIFT_ROUTE | 60 minutes | 1 thread |
 | KUBERNETES_INGRESS | 60 minutes | 1 thread |
+| KUBERNETES_SERVICE | 60 minutes | 1 thread |
 | LITELLM | 5 minutes | 1 thread |
 
 Settings are managed in **Admin -> Resource Discovery**.
@@ -161,4 +162,25 @@ Notes:
 kubectl annotate ingress <ingress-name> -n <namespace> kairos.wenisch.tech/scrape=true
 ```
 
-If the cluster API cannot be listed, both discovery types keep the existing resources instead of removing them.
+## KUBERNETES_SERVICE Discovery Behavior
+
+`KUBERNETES_SERVICE` sync reads the `Service` objects (`v1`) of all accessible namespaces. Use the Kubernetes API URL as target and a service account token as `BEARER` credential. The account needs `list` on `namespaces` and `services`.
+
+- Each web port of a service becomes an `HTTP` resource named `{namespace}/{service}`, with the port appended if the service has several web ports.
+- The URL is the in-cluster DNS name, for example `http://web.shop.svc:8080`. **Kairos has to run inside the cluster** (or resolve cluster DNS) to reach it.
+- A port counts as web port if its `appProtocol` is `http`/`https`, its name starts with `http`/`https` (or is `web`), or it is one of 80, 443, 3000, 8000, 8080, 8081, 8443, 8888. Ports 443, 8443, `appProtocol: https` and names starting with `https` are checked via `https`, all others via `http`.
+- Headless services (`clusterIP: None`), `ExternalName` services and non-TCP ports are skipped.
+- **Only scrape tagged resources** works as for routes. Optional annotations refine what is checked:
+
+| Annotation | Effect |
+|------------|--------|
+| `kairos.wenisch.tech/scrape: "true"` | Opt in (required when **Only scrape tagged resources** is enabled) |
+| `kairos.wenisch.tech/port` | Check only this port (number or port name), whatever its protocol |
+| `kairos.wenisch.tech/scheme` | `http` or `https`, overriding the detected scheme |
+| `kairos.wenisch.tech/path` | Path to check, for example `/healthz` (default: the root) |
+
+```bash
+kubectl annotate service <service-name> -n <namespace> kairos.wenisch.tech/scrape=true kairos.wenisch.tech/path=/healthz
+```
+
+If the cluster API cannot be listed, all cluster discovery types keep the existing resources instead of removing them.
