@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* Checkbox "chips" for choosing groups. `selected` is a collection of group ids (or null). */-->
+<fieldset th:fragment="groupPicker(groups, selected, legend)" class="chip-picker-set">
+    <legend class="ui-form-label" th:text="${legend}">Groups</legend>
+    <div class="chip-picker" th:unless="${#lists.isEmpty(groups)}">
+        <label class="chip-option" th:each="group : ${groups}">
+            <input type="checkbox" name="groupIds" th:value="${group.id}"
+                   th:checked="${selected != null and #lists.contains(selected, group.id)}">
+            <span><i data-icon="folder" aria-hidden="true"></i><span th:text="${group.name}">Group</span></span>
+        </label>
+    </div>
+    <p class="ui-form-text" th:if="${#lists.isEmpty(groups)}">No groups yet. Create one on the resources page, then assign it here.</p>
+    <p class="ui-form-text" th:unless="${#lists.isEmpty(groups)}">Pick any number of groups. Leave all unselected to keep the resource ungrouped.</p>
+</fieldset>
+
+<!--/* Group visibility as three explained choices. `current` is the selected enum name. */-->
+<fieldset th:fragment="visibilityChoice(current)" class="choice-set">
+    <legend class="ui-form-label">Visibility</legend>
+    <div class="choice-list">
+        <label class="choice" th:each="v : ${T(java.util.List).of('PUBLIC','AUTHENTICATED','HIDDEN')}">
+            <input type="radio" name="visibility" th:value="${v}" th:checked="${current == v}">
+            <span class="choice-body">
+                <strong th:text="${v == 'PUBLIC' ? 'Public' : (v == 'AUTHENTICATED' ? 'Signed-in users' : 'Hidden')}">Public</strong>
+                <small th:text="${v == 'PUBLIC' ? 'Visible to everyone on the status page and in the public API.' : (v == 'AUTHENTICATED' ? 'Only visible to signed-in users.' : 'Not shown on the dashboard or in public API views.')}">hint</small>
+            </span>
+        </label>
+    </div>
+</fieldset>
+</body>
+</html>

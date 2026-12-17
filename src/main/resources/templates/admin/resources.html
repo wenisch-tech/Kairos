@@ -14,187 +14,187 @@
 <div class="admin-shell">
     <div class="admin-frame">
         <aside th:replace="~{admin/layout :: adminSidebar}"></aside>
-        <div class="admin-content" id="main-content">
+        <div class="admin-content" id="main-content"
+             x-data="resourcesAdmin" @keydown.escape.window="if (selected.length) selected = []">
             <th:block th:replace="~{layout :: feedback}"></th:block>
 
-            <div class="flex justify-between items-center mb-6">
-                <h1 class="heading-md mb-0"><i class="me-2" data-icon="server" aria-hidden="true"></i>Manage Resources</h1>
-                <div class="flex gap-2">
-                    <a class="ui-btn ui-btn-outline-info" th:href="@{/admin/resources/export}">
-                        <i class="me-1" data-icon="download" aria-hidden="true"></i>Export YAML
-                    </a>
-                    <button class="ui-btn ui-btn-outline-secondary" data-ui-toggle="modal" data-ui-target="#importResourcesModal">
-                        <i class="me-1" data-icon="upload" aria-hidden="true"></i>Import YAML
-                    </button>
-                    <button class="ui-btn ui-btn-primary" data-ui-toggle="modal" data-ui-target="#addResourceModal">
-                        <i class="me-1" data-icon="circle-plus" aria-hidden="true"></i>Add Resource
-                    </button>
+            <div class="page-head">
+                <div>
+                    <h1><i data-icon="server" aria-hidden="true"></i>Manage Resources</h1>
+                    <p th:text="${#lists.size(resources)} + (${#lists.size(resources)} == 1 ? ' resource' : ' resources') + ' in ' + ${#lists.size(resourceGroups)} + (${#lists.size(resourceGroups)} == 1 ? ' group' : ' groups') + '. Drag resources between groups, or select several to act on them together.'">0 resources</p>
+                </div>
+                <div class="page-head-actions">
+                    <a class="ui-btn" th:href="@{/admin/resources/export}"><i data-icon="download" aria-hidden="true"></i>Export</a>
+                    <button type="button" class="ui-btn" data-ui-toggle="modal" data-ui-target="#importResourcesModal"><i data-icon="upload" aria-hidden="true"></i>Import</button>
+                    <button type="button" class="ui-btn" data-ui-toggle="modal" data-ui-target="#addGroupModal"><i data-icon="folder-plus" aria-hidden="true"></i>New group</button>
+                    <button type="button" class="ui-btn ui-btn-primary" data-ui-toggle="modal" data-ui-target="#addResourceModal"><i data-icon="circle-plus" aria-hidden="true"></i>Add resource</button>
                 </div>
             </div>
 
-            <div class="ui-card mb-6">
-                <div class="ui-card-header flex justify-between items-center">
-                    <h3 class="heading-xs mb-0"><i class="me-2" data-icon="layers" aria-hidden="true"></i>Resource Groups</h3>
-                    <button class="ui-btn ui-btn-sm ui-btn-primary" data-ui-toggle="modal" data-ui-target="#addGroupModal">
-                        <i class="me-1" data-icon="folder-plus" aria-hidden="true"></i>Add Group
-                    </button>
-                </div>
-                <div class="ui-card-body p-0">
-                    <div th:if="${#lists.size(resourceGroups) == 0}" class="p-4 text-muted">No groups configured.</div>
-                    <div class="ui-table-responsive"><table class="ui-table ui-table-hover mb-0" th:unless="${#lists.size(resourceGroups) == 0}">
-                        <thead>
-                        <tr>
-                            <th>Name</th>
-                            <th style="width: 190px;">Visibility</th>
-                            <th style="width: 160px;">Group Order</th>
-                            <th style="width: 190px;">Actions</th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <tr th:each="group : ${resourceGroups}">
-                            <td>
-                                <form class="ui-grid gap-2 items-center" method="post" th:id="${'group-update-' + group.id}"
-                                      th:action="@{/admin/resource-groups/update/{id}(id=${group.id})}">
-                                    <div class="col-span-12">
-                                        <input type="text" name="name" class="ui-form-control ui-form-control-sm"
-                                               th:value="${group.name}" required maxlength="255">
-                                    </div>
-                                </form>
-                            </td>
-                            <td>
-                                <select class="ui-form-select ui-form-select-sm" name="visibility" th:attr="form=${'group-update-' + group.id}">
-                                    <option th:each="visibility : ${groupVisibilityOptions}"
-                                            th:value="${visibility}"
-                                            th:selected="${group.visibilityOrDefault == visibility}"
-                                            th:text="${visibility}">PUBLIC</option>
-                                </select>
-                            </td>
-                            <td>
-                                <input type="number" name="displayOrder" class="ui-form-control ui-form-control-sm"
-                                       th:value="${group.displayOrder}" step="1" th:attr="form=${'group-update-' + group.id}">
-                            </td>
-                            <td>
-                                <button type="submit" class="ui-btn ui-btn-sm ui-btn-outline-primary" th:attr="form=${'group-update-' + group.id}" title="Save group">
-                                    <i class="" data-icon="check" aria-hidden="true"></i>
-                                </button>
-                                <form method="post" th:action="@{/admin/resource-groups/delete/{id}(id=${group.id})}" class="inline"
-                                      onsubmit="return confirm('Delete this group? Resources will become ungrouped.')">
-                                    <button type="submit" class="ui-btn ui-btn-danger ui-btn-sm" aria-label="Delete">
-                                        <i class="" data-icon="trash-2" aria-hidden="true"></i>
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                        </tbody>
-                    </table></div>
-                </div>
+            <div class="ui-card empty-state" th:if="${#lists.size(resources) == 0 and #lists.size(resourceGroups) == 0}">
+                <span class="empty-icon"><i data-icon="radar" aria-hidden="true"></i></span>
+                <p class="empty-title">Nothing is being monitored yet</p>
+                <p>Add your first resource, or import a YAML file from another Kairos instance. Groups let you organise resources on the status page.</p>
+                <button type="button" class="ui-btn ui-btn-primary" data-ui-toggle="modal" data-ui-target="#addResourceModal"><i data-icon="circle-plus" aria-hidden="true"></i>Add resource</button>
             </div>
 
-            <div th:if="${#lists.size(resources) == 0}" class="ui-card p-4 text-muted">No resources configured.</div>
+            <th:block th:unless="${#lists.size(resources) == 0 and #lists.size(resourceGroups) == 0}">
+            <!-- Filter toolbar, replaced by the bulk-action bar while resources are selected -->
+            <div class="toolbar" x-show="selected.length === 0" role="search">
+                <label class="check-all" title="Select all shown resources">
+                    <input type="checkbox" @change="toggleAll($event.target.checked)" aria-label="Select all shown resources">
+                </label>
+                <div class="search-field">
+                    <i data-icon="search" aria-hidden="true"></i>
+                    <input type="search" class="ui-form-control" placeholder="Search by name, target or type" aria-label="Search resources"
+                           x-model="query" @input="applyFilter()" @keydown.escape.stop="clearFilter()">
+                </div>
+                <select class="ui-form-select" aria-label="Filter by type" x-model="type" @change="applyFilter()">
+                    <option value="">All types</option>
+                    <option th:each="t : ${resourceTypes}" th:value="${t}" th:text="${t}">HTTP</option>
+                </select>
+                <select class="ui-form-select" aria-label="Filter by state" x-model="state" @change="applyFilter()">
+                    <option value="">Active and paused</option>
+                    <option value="active">Active only</option>
+                    <option value="paused">Paused only</option>
+                </select>
+                <button type="button" class="ui-btn ui-btn-sm ui-btn-link" x-show="filtering" x-cloak @click="clearFilter()">Clear filters</button>
+                <span class="toolbar-count" x-show="filtering" x-cloak x-text="visibleCount + ' shown'"></span>
+            </div>
 
-            <div class="ui-stack gap-4" th:unless="${#lists.size(resources) == 0}">
-                <div class="ui-card" th:each="groupVm : ${adminResourceGroups}">
-                    <div class="ui-card-header flex justify-between items-center">
-                        <h3 class="heading-xs mb-0">
-                            <i class="me-2" aria-hidden="true" th:attr="data-icon=${groupVm.ungrouped} ? 'inbox' : 'folder-open'"></i>
-                            <span th:text="${groupVm.groupName}">Group</span>
-                        </h3>
-                        <div class="flex items-center gap-2">
-                            <div th:if="${groupVm.resourceDiscovery != null}" class="flex items-center gap-2">
-                                <span class="ui-badge tone-info">Discovery Service</span>
-                                <a class="ui-btn ui-btn-outline-secondary ui-btn-sm"
-                                   th:href="@{/admin/resource-discovery/edit/{id}(id=${groupVm.resourceDiscovery.id})}"
-                                   title="Edit Discovery Service">
-                                    <i class="" data-icon="pencil" aria-hidden="true"></i>
-                                </a>
-                                <form th:action="@{/admin/resource-discovery/delete/{id}(id=${groupVm.resourceDiscovery.id})}" method="post" class="inline"
+            <form class="toolbar is-bulk" x-show="selected.length > 0" x-cloak method="post"
+                  th:action="@{/admin/resources/bulk}" @submit="confirmBulk($event)">
+                <template x-for="id in selected" :key="id"><input type="hidden" name="resourceIds" :value="id"></template>
+                <span class="toolbar-title" x-text="selected.length + ' selected'"></span>
+                <select class="ui-form-select" name="action" aria-label="Action for selected resources" x-model="bulkAction" required>
+                    <option value="">Choose action...</option>
+                    <option value="add-to-group">Add to group</option>
+                    <option value="move-to-group">Move to group (replace groups)</option>
+                    <option value="remove-from-group">Remove from group</option>
+                    <option value="ungroup">Remove from all groups</option>
+                    <option value="pause">Pause checks</option>
+                    <option value="resume">Resume checks</option>
+                    <option value="delete">Delete</option>
+                </select>
+                <select class="ui-form-select" name="groupId" aria-label="Group for the action" x-show="needsGroup" x-cloak x-model="bulkGroup" :required="needsGroup" :disabled="!needsGroup">
+                    <option value="">Choose group...</option>
+                    <option th:each="group : ${resourceGroups}" th:value="${group.id}" th:text="${group.name}">Group</option>
+                </select>
+                <button type="submit" class="ui-btn ui-btn-sm ui-btn-primary" :disabled="!canApply" :class="bulkAction === 'delete' && 'ui-btn-danger'">Apply</button>
+                <button type="button" class="ui-btn ui-btn-sm ui-btn-link" @click="selected = []">Clear selection</button>
+            </form>
+
+            <div class="ui-stack gap-4">
+                <section class="ui-card group-section" th:each="groupVm : ${adminResourceGroups}"
+                         th:classappend="${groupVm.ungrouped} ? 'is-ungrouped'"
+                         x-data="{ open: true }"
+                         th:attr="data-group-key=${groupVm.ungrouped} ? 'ungrouped' : ${groupVm.groupId}">
+                    <header class="group-head">
+                        <button type="button" class="group-toggle" @click="open = !open" :aria-expanded="open">
+                            <i class="chevron" data-icon="chevron-right" aria-hidden="true"></i>
+                            <i th:if="${groupVm.ungrouped}" data-icon="inbox" aria-hidden="true"></i>
+                            <span class="group-name" th:text="${groupVm.groupName}">Group</span>
+                            <span class="group-count" data-group-count th:text="${#lists.size(groupVm.resources)}">0</span>
+                        </button>
+                        <th:block th:unless="${groupVm.ungrouped}" th:with="group=${groupVm.group}">
+                            <span class="ui-badge tone-secondary" th:if="${group != null}" th:switch="${group.visibilityOrDefault.name()}">
+                                <th:block th:case="'PUBLIC'"><i data-icon="globe" aria-hidden="true"></i>Public</th:block>
+                                <th:block th:case="'AUTHENTICATED'"><i data-icon="lock" aria-hidden="true"></i>Signed-in</th:block>
+                                <th:block th:case="*"><i data-icon="eye-off" aria-hidden="true"></i>Hidden</th:block>
+                            </span>
+                        </th:block>
+                        <span class="ui-badge tone-info" th:if="${groupVm.resourceDiscovery != null}">Discovery</span>
+                        <div class="group-tools" th:unless="${groupVm.ungrouped}" th:with="group=${groupVm.group}">
+                            <th:block th:if="${groupVm.resourceDiscovery != null}">
+                                <form th:action="@{/admin/resource-discovery/sync/{id}(id=${groupVm.resourceDiscovery.id})}" method="post">
+                                    <button type="submit" class="icon-btn is-accent" title="Sync discovery now" aria-label="Sync discovery now"><i data-icon="refresh-cw" aria-hidden="true"></i></button>
+                                </form>
+                                <a class="icon-btn" th:href="@{/admin/resource-discovery/edit/{id}(id=${groupVm.resourceDiscovery.id})}" title="Edit discovery service" aria-label="Edit discovery service"><i data-icon="radar" aria-hidden="true"></i></a>
+                                <form th:action="@{/admin/resource-discovery/delete/{id}(id=${groupVm.resourceDiscovery.id})}" method="post"
                                       onsubmit="return confirm('Delete this discovery service and all managed Docker resources?')">
-                                    <button type="submit" class="ui-btn ui-btn-danger ui-btn-sm" title="Delete Discovery Service">
-                                        <i class="" data-icon="trash-2" aria-hidden="true"></i>
-                                    </button>
+                                    <button type="submit" class="icon-btn is-danger" title="Delete discovery service and its resources" aria-label="Delete discovery service"><i data-icon="trash-2" aria-hidden="true"></i></button>
                                 </form>
-                                <form th:action="@{/admin/resource-discovery/sync/{id}(id=${groupVm.resourceDiscovery.id})}" method="post" class="inline">
-                                    <button type="submit" class="ui-btn ui-btn-outline-primary ui-btn-sm" title="Sync now">
-                                        <i class="" data-icon="refresh-cw" aria-hidden="true"></i>
-                                    </button>
-                                </form>
-                            </div>
-
-                            <form class="flex items-center gap-2" method="post" th:action="@{/admin/resources/reorder}">
-                                <input type="hidden" name="groupId" th:if="${!groupVm.ungrouped}" th:value="${groupVm.groupId}">
-                                <input type="hidden" name="orderedResourceIds" class="ordered-resource-ids">
-                                <button type="submit" class="ui-btn ui-btn-sm ui-btn-outline-primary"
-                                        th:attr="data-save-order-for-group=${groupVm.ungrouped} ? 'ungrouped' : ${groupVm.groupId}">
-                                    <i class="me-1" data-icon="save" aria-hidden="true"></i>Save Order
-                                </button>
-                            </form>
+                            </th:block>
+                            <button type="button" class="icon-btn" title="Edit group" aria-label="Edit group"
+                                    th:if="${group != null}"
+                                    data-ui-toggle="modal" data-ui-target="#editGroupModal"
+                                    th:attr="data-name=${group.name},data-order=${group.displayOrder},data-visibility=${group.visibilityOrDefault.name()},data-update-url=@{/admin/resource-groups/update/{id}(id=${group.id})},data-delete-url=@{/admin/resource-groups/delete/{id}(id=${group.id})}"
+                                    @click="openEditGroup($el)"><i data-icon="pencil" aria-hidden="true"></i></button>
                         </div>
-                    </div>
-                    <div class="ui-card-body p-0">
-                        <div class="ui-list-group ui-list-group-flush resource-sort-list"
-                             th:attr="data-group-id=${groupVm.ungrouped} ? 'ungrouped' : ${groupVm.groupId}">
-                           <div class="ui-list-group-item text-muted text-sm empty-drop-hint"
-                               th:if="${#lists.size(groupVm.resources) == 0}">
-                              No resources in this group yet. Drag resources here to assign them.
-                           </div>
-                            <div class="ui-list-group-item resource-sort-item"
+                    </header>
+
+                    <div x-show="open">
+                        <div class="res-list" th:attr="data-group-key=${groupVm.ungrouped} ? 'ungrouped' : ${groupVm.groupId}"
+                             @dragstart="dragStart($event)" @dragend="dragEnd()" @dragover="dragOver($event)" @drop="drop($event)">
+                            <div class="res-row"
                                  th:each="resource : ${groupVm.resources}"
-                                 th:attr="data-resource-id=${resource.id}" draggable="true"
-                                 th:with="formId='resource-update-' + ${resource.id}">
-                                <div class="ui-grid gap-2 items-center">
-                                    <div class="lg:col-span-1 text-muted drag-handle" title="Drag to reorder">
-                                        <i class="" data-icon="grip-vertical" aria-hidden="true"></i>
-                                    </div>
-                                    <div class="lg:col-span-3">
-                                        <a th:href="@{/resources/{id}(id=${resource.id})}" th:text="${resource.name}">Name</a>
-                                        <div class="text-sm text-muted" th:text="${resource.resourceType}">TYPE</div>
-                                    </div>
-                                    <div class="lg:col-span-3">
-                                        <code class="text-sm" th:text="${resource.target}">target</code>
-                                    </div>
-                                    <div class="lg:col-span-2">
-                                        <select class="ui-form-select ui-form-select-sm" name="groupIds" multiple
-                                                th:attr="form=${formId}" size="3">
-                                            <option th:each="group : ${resourceGroups}"
-                                                    th:value="${group.id}"
-                                                    th:selected="${resource.groups != null and #lists.contains(resource.groups.![id], group.id)}"
-                                                    th:text="${group.name}">Group</option>
-                                        </select>
-                                        <div class="ui-form-text text-sm">Hold Ctrl/⌘ to select multiple</div>
-                                    </div>
-                                    <div class="lg:col-span-1">
-                                        <input type="number" class="ui-form-control ui-form-control-sm" name="displayOrder"
-                                               th:value="${resource.displayOrder}" step="1" th:attr="form=${formId}">
-                                    </div>
-                                    <div class="lg:col-span-2 text-right">
-                                        <form th:action="@{/admin/resources/update/{id}(id=${resource.id})}" method="post" class="inline"
-                                              th:id="${formId}"></form>
-                                        <a class="ui-btn ui-btn-outline-secondary ui-btn-sm"
-                                           th:href="@{/admin/resources/edit/{id}(id=${resource.id})}"
-                                           title="Edit resource">
-                                            <i class="" data-icon="pencil" aria-hidden="true"></i>
+                                 th:classappend="${!resource.active} ? 'is-paused'"
+                                 :class="{ 'is-selected': isSelected($el.dataset.resourceId) }"
+                                 draggable="true"
+                                 th:attr="data-resource-id=${resource.id},data-type=${resource.resourceType},data-active=${resource.active},data-search=${#strings.toLowerCase(resource.name + ' ' + resource.target + ' ' + resource.resourceType)}">
+                                <input type="checkbox" class="res-check" x-model="selected" th:value="${resource.id}"
+                                       th:attr="aria-label='Select ' + ${resource.name}">
+                                <span class="drag-handle" role="button" tabindex="0" title="Drag to reorder or move to another group" aria-keyshortcuts="ArrowUp ArrowDown"
+                                      th:attr="aria-label='Reorder ' + ${resource.name} + ' (use arrow keys)'"
+                                      @keydown.arrow-up.prevent="nudge($event, -1)" @keydown.arrow-down.prevent="nudge($event, 1)">
+                                    <i data-icon="grip-vertical" aria-hidden="true"></i>
+                                </span>
+                                <div class="res-main">
+                                    <div class="res-title">
+                                        <a class="res-name" th:href="@{/admin/resources/edit/{id}(id=${resource.id})}" title="Edit resource">
+                                            <th:block th:replace="~{fragments/resource-icon :: icon(${resource})}"></th:block>
+                                            <span th:text="${resource.name}">Name</span>
                                         </a>
-                                        <button type="submit" class="ui-btn ui-btn-outline-primary ui-btn-sm" th:attr="form=${formId}" title="Save resource changes">
-                                            <i class="" data-icon="check" aria-hidden="true"></i>
-                                        </button>
-                                        <form th:action="@{/admin/resources/delete/{id}(id=${resource.id})}" method="post" class="inline"
-                                              onsubmit="return confirm('Delete this resource?')">
-                                            <button type="submit" class="ui-btn ui-btn-danger ui-btn-sm" aria-label="Delete">
-                                                <i class="" data-icon="trash-2" aria-hidden="true"></i>
-                                            </button>
-                                        </form>
+                                        <span class="ui-badge tone-secondary" th:text="${resource.resourceType}">TYPE</span>
+                                        <span class="ui-badge tone-warning" th:unless="${resource.active}"><i data-icon="pause" aria-hidden="true"></i>Paused</span>
                                     </div>
+                                    <span class="res-target" th:text="${resource.resourceType.name == 'HEARTBEAT'} ? 'Push monitor' : ${resource.target}">target</span>
+                                </div>
+                                <div class="res-groups">
+                                    <span class="chip" th:each="g : ${resource.groups}" th:if="${groupVm.ungrouped or g.id != groupVm.groupId}"
+                                          th:title="'Also in ' + ${g.name}"><i data-icon="folder" aria-hidden="true"></i><span th:text="${g.name}">Other</span></span>
+                                    <button type="button" class="chip chip-action" title="Choose groups"
+                                            data-ui-toggle="modal" data-ui-target="#assignGroupsModal"
+                                            th:attr="aria-label='Choose groups for ' + ${resource.name},data-name=${resource.name},data-order=${resource.displayOrder},data-group-ids=${#strings.listJoin(resource.groups.![id], ',')},data-update-url=@{/admin/resources/update/{id}(id=${resource.id})}"
+                                            @click="openGroupAssign($el)"><i data-icon="folder-input" aria-hidden="true"></i>Groups</button>
+                                </div>
+                                <div class="res-actions">
+                                    <form th:action="@{/admin/resources/bulk}" method="post">
+                                        <input type="hidden" name="resourceIds" th:value="${resource.id}">
+                                        <input type="hidden" name="action" th:value="${resource.active} ? 'pause' : 'resume'">
+                                        <button type="submit" class="icon-btn" th:title="${resource.active} ? 'Pause checks' : 'Resume checks'"
+                                                th:attr="aria-label=${resource.active} ? 'Pause ' + ${resource.name} : 'Resume ' + ${resource.name}">
+                                            <i th:attr="data-icon=${resource.active} ? 'pause' : 'play'" aria-hidden="true"></i>
+                                        </button>
+                                    </form>
+                                    <a class="icon-btn" th:href="@{/admin/resources/edit/{id}(id=${resource.id})}" title="Edit resource" th:attr="aria-label='Edit ' + ${resource.name}"><i data-icon="pencil" aria-hidden="true"></i></a>
+                                    <form th:action="@{/admin/resources/delete/{id}(id=${resource.id})}" method="post"
+                                          th:attr="data-name=${resource.name}"
+                                          onsubmit="return confirm('Delete ' + this.dataset.name + ' and its check history?')">
+                                        <button type="submit" class="icon-btn is-danger" title="Delete" th:attr="aria-label='Delete ' + ${resource.name}"><i data-icon="trash-2" aria-hidden="true"></i></button>
+                                    </form>
                                 </div>
                             </div>
+                            <div class="empty-group" th:hidden="${#lists.size(groupVm.resources) > 0}">
+                                <i data-icon="inbox" aria-hidden="true"></i>
+                                <span th:if="${groupVm.ungrouped}">Nothing ungrouped. Drop a resource here to take it out of its groups.</span>
+                                <span th:unless="${groupVm.ungrouped}">No resources here yet. Drag one in, or use <strong>Groups</strong> on a resource.</span>
+                            </div>
                         </div>
                     </div>
-                </div>
+                </section>
             </div>
 
-            <div class="text-sm text-muted">
-                Drag resources within a group to reorder them, or drag across groups to reassign them.
-                Use Save Order in each affected group to persist changes.
-            </div>
+            <div class="sr-only" role="status" aria-live="polite" x-text="announcement"></div>
+            <p class="hint-line"><i data-icon="info" aria-hidden="true"></i> Drag the grip to reorder or move a resource to another group; with the keyboard, focus the grip and use the arrow keys. Layout changes are applied when you press <strong>Save layout</strong>.</p>
+
+            <form class="unsaved-bar" x-show="dirty" x-cloak method="post" th:action="@{/admin/resources/arrange}" @submit="prepareLayout($event)">
+                <input type="hidden" name="arrangement">
+                <span>You have unsaved layout changes.</span>
+                <a class="ui-btn ui-btn-sm" href="" @click.prevent="location.reload()">Discard</a>
+                <button type="submit" class="ui-btn ui-btn-sm ui-btn-primary"><i data-icon="save" aria-hidden="true"></i>Save layout</button>
+            </form>
+            </th:block>
         </div>
     </div>
 </div>
@@ -204,23 +204,21 @@
     <div class="ui-modal-dialog">
         <div class="ui-modal-content">
             <div class="ui-modal-header">
-                <h5 class="ui-modal-title"><i class="me-2" data-icon="upload" aria-hidden="true"></i>Import Resources (YAML)</h5>
+                <h2 class="ui-modal-title"><i class="me-2" data-icon="upload" aria-hidden="true"></i>Import Resources (YAML)</h2>
                 <button type="button" class="ui-btn-close" data-ui-dismiss="modal" aria-label="Close"></button>
             </div>
             <form th:action="@{/admin/resources/import}" method="post" enctype="multipart/form-data">
                 <div class="ui-modal-body">
-                    <div class="mb-4">
-                        <label for="resourceImportFile" class="ui-form-label">YAML File</label>
+                    <p class="modal-lead">Existing resources with the same type and target are updated; everything else is created. Supports versioned exports and older list-based files.</p>
+                    <div class="field">
+                        <label for="resourceImportFile" class="ui-form-label">YAML file</label>
                         <input id="resourceImportFile" type="file" name="file" class="ui-form-control"
                                accept=".yaml,.yml,text/yaml,application/x-yaml" required>
                     </div>
-                    <div class="ui-form-text">
-                        Supports versioned export files and older list-based YAML files.
-                    </div>
                 </div>
                 <div class="ui-modal-footer">
-                    <button type="button" class="ui-btn ui-btn-secondary" data-ui-dismiss="modal">Cancel</button>
-                    <button type="submit" class="ui-btn ui-btn-primary"><i class="me-1" data-icon="upload" aria-hidden="true"></i>Import</button>
+                    <button type="button" class="ui-btn" data-ui-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ui-btn ui-btn-primary"><i data-icon="upload" aria-hidden="true"></i>Import</button>
                 </div>
             </form>
         </div>
@@ -229,67 +227,65 @@
 
 <!-- Add Resource Modal -->
 <div class="ui-modal" id="addResourceModal" tabindex="-1" role="dialog" aria-modal="true" x-data="dialog" x-show="open" x-cloak x-trap.inert.noscroll="open" @keydown.escape.window="hide()" @click.self="hide()" @kairos-dialog.window="if ($event.detail.id === $el.id) open = $event.detail.open">
-    <div class="ui-modal-dialog">
+    <div class="ui-modal-dialog is-wide">
         <div class="ui-modal-content">
             <div class="ui-modal-header">
-                <h5 class="ui-modal-title"><i class="me-2" data-icon="circle-plus" aria-hidden="true"></i>Add Resource</h5>
+                <h2 class="ui-modal-title"><i class="me-2" data-icon="circle-plus" aria-hidden="true"></i>Add Resource</h2>
                 <button type="button" class="ui-btn-close" data-ui-dismiss="modal" aria-label="Close"></button>
             </div>
             <form th:action="@{/admin/resources/add}" method="post"
-                  x-data="{ resourceType: '' }" x-init="resourceType = $refs.resourceType.value">
+                  x-data="{ resourceType: '', hints: {
+                      HTTP: ['https://example.com/health', 'Full URL including https:// or http://.'],
+                      DOCKER: ['nginx:latest', 'Image reference, e.g. ghcr.io/org/app:1.2 (checked through the registry API).'],
+                      TCP: ['db.internal:5432', 'host:port that must accept a connection.'],
+                      PING: ['example.com', 'Host name or IP address.'],
+                      DNS: ['example.com', 'Host name that must resolve. Expected addresses can be set after saving.'] } }"
+                  x-init="resourceType = $refs.resourceType.value">
                 <div class="ui-modal-body">
-                    <div class="mb-4">
-                        <label class="ui-form-label">Name</label>
-                        <input type="text" class="ui-form-control" name="name" required placeholder="My Website">
+                    <div class="field-row">
+                        <div class="field">
+                            <label class="ui-form-label" for="addResourceName">Name</label>
+                            <input type="text" class="ui-form-control" id="addResourceName" name="name" required maxlength="255" placeholder="My website">
+                        </div>
+                        <div class="field">
+                            <label class="ui-form-label" for="addResourceType">Type</label>
+                            <select class="ui-form-select" id="addResourceType" name="resourceType" required x-ref="resourceType" x-model="resourceType">
+                                <option th:each="type : ${resourceTypes}" th:value="${type}" th:text="${type}">TYPE</option>
+                            </select>
+                        </div>
                     </div>
-                    <div class="mb-4">
-                        <label class="ui-form-label">Type</label>
-                        <select class="ui-form-select" name="resourceType" required
-                                x-ref="resourceType" x-model="resourceType">
-                            <option th:each="type : ${resourceTypes}" th:value="${type}" th:text="${type}">TYPE</option>
-                        </select>
+                    <div class="field" x-show="resourceType !== 'HEARTBEAT'">
+                        <label class="ui-form-label" for="addResourceTarget">Target</label>
+                        <input type="text" class="ui-form-control" id="addResourceTarget" name="target" :required="resourceType !== 'HEARTBEAT'"
+                               :disabled="resourceType === 'HEARTBEAT'" :placeholder="(hints[resourceType] || [''])[0]" maxlength="1000">
+                        <div class="ui-form-text" x-text="(hints[resourceType] || ['', 'What should be checked.'])[1]"></div>
                     </div>
-                    <div class="mb-4" x-show="resourceType !== 'HEARTBEAT'">
-                        <label class="ui-form-label">Target</label>
-                        <input type="text" class="ui-form-control" name="target" :required="resourceType !== 'HEARTBEAT'"
-                               :disabled="resourceType === 'HEARTBEAT'"
-                               placeholder="https://example.com, nginx:latest, db:5432, or host name">
-                           <div class="ui-form-text">URL, Docker image name, host:port, or host name (PING and DNS).</div>
-                    </div>
-                    <div class="mb-4 text-muted" x-show="resourceType === 'HEARTBEAT'" x-cloak>
+                    <div class="callout" x-show="resourceType === 'HEARTBEAT'" x-cloak>
                         A secret push URL is created when you save. Open the resource afterwards to copy it and set the expected interval.
                     </div>
-                    <div class="mb-4">
-                        <label class="ui-form-label">Groups</label>
-                        <select class="ui-form-select" name="groupIds" multiple size="4">
-                            <option th:each="group : ${resourceGroups}" th:value="${group.id}" th:text="${group.name}">Group</option>
-                        </select>
-                        <div class="ui-form-text">Hold Ctrl/⌘ to select multiple groups. Leave empty to leave ungrouped.</div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="ui-form-label">Order</label>
-                        <input type="number" class="ui-form-control" name="displayOrder" value="0" step="1">
-                        <div class="ui-form-text">Lower numbers are shown first.</div>
-                    </div>
-                    <div class="ui-form-check">
-                        <input class="ui-form-check-input" type="checkbox" id="skipTLS" name="skipTLS" value="true">
-                        <label class="ui-form-check-label" for="skipTLS">
-                            Ignore TLS certificate and hostname errors (or add your CA under Certificates)
-                        </label>
-                        <div class="ui-form-text">Used for HTTPS connections (HTTP checks and Docker registry checks).</div>
-                    </div>
+                    <div class="field" th:replace="~{fragments/admin-form :: groupPicker(${resourceGroups}, null, 'Groups')}"></div>
                     <div class="ui-form-check mt-4" x-show="resourceType === 'DOCKER'" x-cloak>
-                        <input class="ui-form-check-input" type="checkbox" id="recursive" name="recursive" value="true"
-                               :disabled="resourceType !== 'DOCKER'">
-                        <label class="ui-form-check-label" for="recursive">
-                            Recursive
-                        </label>
+                        <input class="ui-form-check-input" type="checkbox" id="recursive" name="recursive" value="true" :disabled="resourceType !== 'DOCKER'">
+                        <label class="ui-form-check-label" for="recursive">Recursive</label>
                         <div class="ui-form-text">Includes nested Docker repositories below the configured prefix.</div>
                     </div>
+                    <details class="disclosure-lite">
+                        <summary>More options</summary>
+                        <div class="field">
+                            <label class="ui-form-label" for="addResourceOrder">Display order</label>
+                            <input type="number" class="ui-form-control" id="addResourceOrder" name="displayOrder" value="0" step="1">
+                            <div class="ui-form-text">Lower numbers are shown first. You can also drag resources into place afterwards.</div>
+                        </div>
+                        <div class="ui-form-check">
+                            <input class="ui-form-check-input" type="checkbox" id="skipTLS" name="skipTLS" value="true">
+                            <label class="ui-form-check-label" for="skipTLS">Ignore TLS certificate and hostname errors</label>
+                            <div class="ui-form-text">For HTTPS in HTTP and Docker checks. Prefer adding your CA under Certificates.</div>
+                        </div>
+                    </details>
                 </div>
                 <div class="ui-modal-footer">
-                    <button type="button" class="ui-btn ui-btn-secondary" data-ui-dismiss="modal">Cancel</button>
-                    <button type="submit" class="ui-btn ui-btn-primary"><i class="me-1" data-icon="plus" aria-hidden="true"></i>Add</button>
+                    <button type="button" class="ui-btn" data-ui-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ui-btn ui-btn-primary"><i data-icon="plus" aria-hidden="true"></i>Add</button>
                 </div>
             </form>
         </div>
@@ -301,34 +297,84 @@
     <div class="ui-modal-dialog">
         <div class="ui-modal-content">
             <div class="ui-modal-header">
-                <h5 class="ui-modal-title"><i class="me-2" data-icon="folder-plus" aria-hidden="true"></i>Add Resource Group</h5>
+                <h2 class="ui-modal-title"><i class="me-2" data-icon="folder-plus" aria-hidden="true"></i>Add Resource Group</h2>
                 <button type="button" class="ui-btn-close" data-ui-dismiss="modal" aria-label="Close"></button>
             </div>
             <form th:action="@{/admin/resource-groups/add}" method="post">
                 <div class="ui-modal-body">
-                    <div class="mb-4">
-                        <label class="ui-form-label">Group Name</label>
-                        <input type="text" class="ui-form-control" name="name" maxlength="255" required>
+                    <div class="field">
+                        <label class="ui-form-label" for="addGroupName">Group Name</label>
+                        <input type="text" class="ui-form-control" id="addGroupName" name="name" maxlength="255" required>
                     </div>
-                    <div class="mb-4">
-                        <label class="ui-form-label">Group Order</label>
-                        <input type="number" class="ui-form-control" name="displayOrder" value="0" step="1">
+                    <div class="field" th:replace="~{fragments/admin-form :: visibilityChoice('PUBLIC')}"></div>
+                    <div class="field">
+                        <label class="ui-form-label" for="addGroupOrder">Group order</label>
+                        <input type="number" class="ui-form-control" id="addGroupOrder" name="displayOrder" value="0" step="1">
                         <div class="ui-form-text">Lower numbers are shown first on the landing page.</div>
-                    </div>
-                    <div class="mb-4">
-                        <label class="ui-form-label">Visibility</label>
-                        <select class="ui-form-select" name="visibility">
-                            <option th:each="visibility : ${groupVisibilityOptions}"
-                                    th:value="${visibility}"
-                                    th:text="${visibility}"
-                                    th:selected="${visibility.name == 'PUBLIC'}">PUBLIC</option>
-                        </select>
-                        <div class="ui-form-text">PUBLIC shows for everyone, AUTHENTICATED shows only to signed-in users, HIDDEN hides this group from dashboard and public API views.</div>
                     </div>
                 </div>
                 <div class="ui-modal-footer">
-                    <button type="button" class="ui-btn ui-btn-secondary" data-ui-dismiss="modal">Cancel</button>
-                    <button type="submit" class="ui-btn ui-btn-primary"><i class="me-1" data-icon="plus" aria-hidden="true"></i>Add Group</button>
+                    <button type="button" class="ui-btn" data-ui-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ui-btn ui-btn-primary"><i data-icon="plus" aria-hidden="true"></i>Add Group</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Group Modal (filled in by resourcesAdmin.openEditGroup) -->
+<div class="ui-modal" id="editGroupModal" tabindex="-1" role="dialog" aria-modal="true" x-data="dialog" x-show="open" x-cloak x-trap.inert.noscroll="open" @keydown.escape.window="hide()" @click.self="hide()" @kairos-dialog.window="if ($event.detail.id === $el.id) open = $event.detail.open">
+    <div class="ui-modal-dialog">
+        <div class="ui-modal-content">
+            <div class="ui-modal-header">
+                <h2 class="ui-modal-title"><i class="me-2" data-icon="pencil" aria-hidden="true"></i>Edit Group</h2>
+                <button type="button" class="ui-btn-close" data-ui-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="editGroupForm" method="post" th:action="@{/admin/resource-groups/update/0}">
+                <div class="ui-modal-body">
+                    <div class="field">
+                        <label class="ui-form-label" for="editGroupName">Group Name</label>
+                        <input type="text" class="ui-form-control" id="editGroupName" name="name" maxlength="255" required>
+                    </div>
+                    <div class="field" th:replace="~{fragments/admin-form :: visibilityChoice('PUBLIC')}"></div>
+                    <div class="field">
+                        <label class="ui-form-label" for="editGroupOrder">Group order</label>
+                        <input type="number" class="ui-form-control" id="editGroupOrder" name="displayOrder" value="0" step="1">
+                        <div class="ui-form-text">Lower numbers are shown first on the landing page.</div>
+                    </div>
+                </div>
+                <div class="ui-modal-footer modal-footer-split">
+                    <button type="submit" class="ui-btn ui-btn-outline-danger" form="editGroupDelete"><i data-icon="trash-2" aria-hidden="true"></i>Delete group</button>
+                    <span class="flex gap-2">
+                        <button type="button" class="ui-btn" data-ui-dismiss="modal">Cancel</button>
+                        <button type="submit" class="ui-btn ui-btn-primary"><i data-icon="check" aria-hidden="true"></i>Save group</button>
+                    </span>
+                </div>
+            </form>
+            <form id="editGroupDelete" method="post" th:action="@{/admin/resource-groups/delete/0}"
+                  onsubmit="return confirm('Delete group ' + document.getElementById('editGroupDeleteName').textContent + '? Its resources stay but become ungrouped (unless they are in other groups).')"></form>
+            <span id="editGroupDeleteName" hidden></span>
+        </div>
+    </div>
+</div>
+
+<!-- Assign Groups Modal (filled in by resourcesAdmin.openGroupAssign) -->
+<div class="ui-modal" id="assignGroupsModal" tabindex="-1" role="dialog" aria-modal="true" x-data="dialog" x-show="open" x-cloak x-trap.inert.noscroll="open" @keydown.escape.window="hide()" @click.self="hide()" @kairos-dialog.window="if ($event.detail.id === $el.id) open = $event.detail.open">
+    <div class="ui-modal-dialog">
+        <div class="ui-modal-content">
+            <div class="ui-modal-header">
+                <h2 class="ui-modal-title"><i class="me-2" data-icon="folder-input" aria-hidden="true"></i>Choose Groups</h2>
+                <button type="button" class="ui-btn-close" data-ui-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="assignGroupsForm" method="post" th:action="@{/admin/resources/update/0}">
+                <input type="hidden" name="displayOrder" value="0">
+                <div class="ui-modal-body">
+                    <p class="modal-lead">Groups for <strong id="assignGroupsName"></strong></p>
+                    <div th:replace="~{fragments/admin-form :: groupPicker(${resourceGroups}, null, 'Groups')}"></div>
+                </div>
+                <div class="ui-modal-footer">
+                    <button type="button" class="ui-btn" data-ui-dismiss="modal">Cancel</button>
+                    <button type="submit" class="ui-btn ui-btn-primary"><i data-icon="check" aria-hidden="true"></i>Save groups</button>
                 </div>
             </form>
         </div>

@@ -58,6 +58,7 @@ nav:
       - Docker Pullability: docker-pullability.md
       - TCP Port Checks: tcp-checks.md
       - Ping, DNS and Heartbeat: ping-dns-heartbeat-checks.md
+      - Managing Resources and Groups: managing-resources.md
       - HTTP assertions and maintenance: http-assertions-and-maintenance.md
       - Import / Export: importexport.md
       - Embed Status Widget: embed.md

@@ -20,7 +20,12 @@
                 <button type="button" class="ui-btn-close" data-ui-dismiss="alert" aria-label="Close"></button>
             </div>
 
-            <h1 class="heading-md mb-6"><i class="me-2" data-icon="grid-3x3" aria-hidden="true"></i>Resource Type Configuration</h1>
+            <div class="page-head">
+                <div>
+                    <h1><i data-icon="grid-3x3" aria-hidden="true"></i>Resource Type Configuration</h1>
+                    <p>Defaults per resource type. A single resource can override its interval, timeout and thresholds on its own edit page.</p>
+                </div>
+            </div>
 
             <div th:each="config : ${configs}" class="ui-card mb-4">
                 <div class="ui-card-header">
@@ -61,8 +66,9 @@
                     </form>
 
                     <!-- Authentication credentials section -->
-                    <hr class="my-4">
-                    <h6 class="mb-4"><i class="me-2" data-icon="shield-check" aria-hidden="true"></i>Authentication Credentials</h6>
+                    <details class="disclosure-lite" th:attr="open=${#lists.size(config.authentications) > 0} ? 'open'">
+                    <summary><i data-icon="shield-check" aria-hidden="true"></i>Authentication credentials
+                        <span class="ui-badge tone-secondary" th:text="${#lists.size(config.authentications)}">0</span></summary>
 
                     <!-- Existing auths table -->
                     <div th:if="${#lists.size(config.authentications) > 0}" class="mb-4">
@@ -139,6 +145,7 @@
                             </form>
                         </div>
                     </div>
+                    </details>
                 </div>
             </div>
         </div>

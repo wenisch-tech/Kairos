@@ -4,6 +4,7 @@ import lombok.Builder;
 import lombok.Data;
 import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.ResourceDiscovery;
+import tech.wenisch.kairos.entity.ResourceGroup;
 
 import java.util.List;
 
@@ -15,4 +16,6 @@ public class AdminResourceGroupViewModel {
     private boolean ungrouped;
     private List<MonitoredResource> resources;
     private ResourceDiscovery resourceDiscovery;
+    /** The group itself; null for the "Ungrouped" bucket. */
+    private ResourceGroup group;
 }

@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import focus from '@alpinejs/focus';
 import { renderIcons } from './icons.js';
 import './monitoring.js';
+import './admin-resources.js';
 
 Alpine.plugin(focus);
 Alpine.data('dialog', () => ({

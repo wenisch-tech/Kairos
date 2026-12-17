@@ -40,7 +40,7 @@ test.beforeAll(async ({ browser }) => {
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Name', { exact:true }).fill(name);
     await dialog.getByLabel('Target', { exact:true }).fill('http://127.0.0.1:18080/actuator/health');
-    if (name !== 'Documentation') await dialog.getByLabel('Groups', { exact:true }).selectOption({ label:'Core infrastructure' });
+    if (name !== 'Documentation') await dialog.getByRole('group', { name:'Groups' }).getByText('Core infrastructure', { exact:true }).click();
     await dialog.getByRole('button', { name:'Add', exact:true }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
   }
@@ -151,8 +151,9 @@ test('admin dialog restores focus and resource edits persist', async ({ page }) 
   await expect(publicRecursive).toBeEnabled();
 
   await navigate(page, '/admin/resources');
-  await page.locator('a[href^="/admin/resources/edit/"]').first().click();
-  const editType = page.getByLabel('Type');
+  await page.locator('.res-row').filter({ has:page.getByText('Documentation', { exact:true }) })
+    .locator('a[href^="/admin/resources/edit/"]').first().click();
+  const editType = page.getByLabel('Type', { exact:true });
   const editRecursive = page.getByLabel('Recursive');
   await expect(editRecursive).toBeHidden();
   await editType.selectOption('DOCKER');
@@ -162,6 +163,41 @@ test('admin dialog restores focus and resource edits persist', async ({ page }) 
   await page.getByLabel('Name', { exact:true }).fill('Documentation — service health');
   await page.getByRole('button', { name:/save/i }).click();
   await expect(page.locator('.admin-content')).toContainText('Documentation — service health');
+});
+
+test('resources page: filter, drag between groups, bulk actions and group dialogs', async ({ page }) => {
+  await login(page);
+  await navigate(page, '/admin/resources');
+  const section = name => page.locator('.group-section').filter({ has:page.locator('.group-name', { hasText:name }) });
+  const names = async name => section(name).locator('.res-name span').allTextContents();
+  const settle = async () => { await page.waitForLoadState('networkidle'); };
+
+  await page.getByLabel('Search resources').fill('Documentation');
+  await expect(page.locator('.res-row:visible')).toHaveCount(1);
+  await page.getByLabel('Search resources').fill('');
+
+  // Dragging to another group moves the resource once the layout is saved.
+  await page.locator('.res-row', { hasText:'Documentation' }).locator('.drag-handle')
+    .dragTo(section('Core infrastructure').locator('.res-row').first());
+  await page.getByRole('button', { name:'Save layout' }).click();
+  await expect(page.locator('.ui-alert-success')).toContainText('Layout saved');
+  expect((await names('Core infrastructure')).some(n => n.startsWith('Documentation'))).toBe(true);
+  await expect(section('Ungrouped').locator('.res-row', { hasText:'Documentation' })).toHaveCount(0);
+
+  // Bulk: select two resources and remove them from every group.
+  await page.getByLabel('Select Documentation').check();
+  await page.getByLabel('Action for selected resources').selectOption('ungroup');
+  await page.getByRole('button', { name:'Apply', exact:true }).click();
+  await expect(page.locator('.ui-alert-success')).toContainText('removed from all groups');
+  await expect(section('Ungrouped').locator('.res-row', { hasText:'Documentation' })).toHaveCount(1);
+
+  // Group dialog on a single resource.
+  await page.locator('.res-row', { hasText:'Documentation' }).getByRole('button', { name:/Choose groups/ }).click();
+  const dialog = page.getByRole('dialog', { name:'Choose Groups' });
+  await dialog.getByText('Core infrastructure', { exact:true }).click();
+  await dialog.getByRole('button', { name:'Save groups' }).click();
+  await expect(page.locator('.ui-alert-success')).toContainText('Resource updated');
+  expect((await names('Core infrastructure')).some(n => n.startsWith('Documentation'))).toBe(true);
 });
 
 test('every admin page renders without browser errors', async ({ page }) => {

@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -556,6 +557,138 @@ public class AdminController {
                 "Updated order for " + updated + " resources"
                         + (reassigned > 0 ? " and reassigned " + reassigned + "." : ".")
         );
+        return "redirect:/admin/resources";
+    }
+
+    /**
+     * Applies the layout of the resources page in one go. The {@code arrangement} lists, per group, the resources in display
+     * order: {@code ungrouped:3,4;12:1,2;15:2}. A resource's groups become exactly the lists it appears in, so dragging a
+     * resource from one group to another moves it. Resources that are not mentioned are left alone.
+     */
+    @PostMapping("/resources/arrange")
+    public String arrangeResources(@RequestParam String arrangement, RedirectAttributes redirectAttributes) {
+        Map<Long, MonitoredResource> resourcesById = resourceService.findAll().stream()
+                .collect(Collectors.toMap(MonitoredResource::getId, r -> r));
+        Map<Long, Set<ResourceGroup>> groupsByResource = new LinkedHashMap<>();
+        Map<Long, Integer> orderByResource = new LinkedHashMap<>();
+
+        for (String section : arrangement.split(";")) {
+            int colon = section.indexOf(':');
+            if (colon < 0) {
+                continue;
+            }
+            String key = section.substring(0, colon).trim();
+            ResourceGroup group = null;
+            if (!"ungrouped".equals(key)) {
+                try {
+                    group = resolveGroup(Long.parseLong(key));
+                } catch (NumberFormatException ex) {
+                    continue;
+                }
+                if (group == null) {
+                    continue;
+                }
+            }
+            int position = 0;
+            for (String rawId : section.substring(colon + 1).split(",")) {
+                Long resourceId;
+                try {
+                    resourceId = Long.parseLong(rawId.trim());
+                } catch (NumberFormatException ex) {
+                    continue;
+                }
+                if (!resourcesById.containsKey(resourceId)) {
+                    continue;
+                }
+                Set<ResourceGroup> groups = groupsByResource.computeIfAbsent(resourceId, id -> new HashSet<>());
+                if (group != null) {
+                    groups.add(group);
+                }
+                orderByResource.putIfAbsent(resourceId, position * 10);
+                position++;
+            }
+        }
+
+        int changed = 0;
+        for (Map.Entry<Long, Set<ResourceGroup>> entry : groupsByResource.entrySet()) {
+            MonitoredResource resource = resourcesById.get(entry.getKey());
+            Set<Long> before = resource.getGroups().stream().map(ResourceGroup::getId).collect(Collectors.toSet());
+            Set<Long> after = entry.getValue().stream().map(ResourceGroup::getId).collect(Collectors.toSet());
+            int order = orderByResource.get(entry.getKey());
+            if (before.equals(after) && resource.getDisplayOrder() == order) {
+                continue;
+            }
+            resource.getGroups().clear();
+            resource.getGroups().addAll(entry.getValue());
+            resource.setDisplayOrder(order);
+            resourceService.save(resource);
+            changed++;
+        }
+        redirectAttributes.addFlashAttribute("successMessage",
+                changed == 0 ? "Nothing to change." : "Layout saved (" + changed + " resources updated).");
+        return "redirect:/admin/resources";
+    }
+
+    /** Actions applied to several selected resources at once. */
+    @PostMapping("/resources/bulk")
+    public String bulkResourceAction(@RequestParam String action,
+                                     @RequestParam(name = "resourceIds", required = false) List<Long> resourceIds,
+                                     @RequestParam(required = false) Long groupId,
+                                     RedirectAttributes redirectAttributes) {
+        if (resourceIds == null || resourceIds.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Select at least one resource first.");
+            return "redirect:/admin/resources";
+        }
+        ResourceGroup group = resolveGroup(groupId);
+        boolean needsGroup = switch (action) {
+            case "add-to-group", "move-to-group", "remove-from-group" -> true;
+            default -> false;
+        };
+        if (needsGroup && group == null) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Choose a group for this action.");
+            return "redirect:/admin/resources";
+        }
+
+        int count = 0;
+        for (Long id : new java.util.LinkedHashSet<>(resourceIds)) {
+            Optional<MonitoredResource> found = resourceService.findById(id);
+            if (found.isEmpty()) {
+                continue;
+            }
+            MonitoredResource resource = found.get();
+            switch (action) {
+                case "add-to-group" -> resource.getGroups().add(group);
+                case "move-to-group" -> {
+                    resource.getGroups().clear();
+                    resource.getGroups().add(group);
+                }
+                case "remove-from-group" -> resource.getGroups().removeIf(g -> Objects.equals(g.getId(), group.getId()));
+                case "ungroup" -> resource.getGroups().clear();
+                case "pause" -> resource.setActive(false);
+                case "resume" -> resource.setActive(true);
+                case "delete" -> {
+                    resourceService.delete(id);
+                    count++;
+                    continue;
+                }
+                default -> {
+                    redirectAttributes.addFlashAttribute("errorMessage", "Unknown action: " + action);
+                    return "redirect:/admin/resources";
+                }
+            }
+            resourceService.save(resource);
+            count++;
+        }
+        String verb = switch (action) {
+            case "add-to-group" -> "added to " + group.getName();
+            case "move-to-group" -> "moved to " + group.getName();
+            case "remove-from-group" -> "removed from " + group.getName();
+            case "ungroup" -> "removed from all groups";
+            case "pause" -> "paused";
+            case "resume" -> "resumed";
+            default -> "deleted";
+        };
+        redirectAttributes.addFlashAttribute("successMessage", count + " resource(s) " + verb + ".");
         return "redirect:/admin/resources";
     }
 
@@ -1302,17 +1435,12 @@ public class AdminController {
         }
 
         List<AdminResourceGroupViewModel> result = new ArrayList<>();
-        result.add(AdminResourceGroupViewModel.builder()
-                .groupId(null)
-                .groupName("Ungrouped")
-                .ungrouped(true)
-                .resources(ungrouped)
-                .build());
 
         for (ResourceGroup group : groups) {
             List<MonitoredResource> groupedResources = byGroupId.getOrDefault(group.getId(), new ArrayList<>());
             result.add(AdminResourceGroupViewModel.builder()
                     .groupId(group.getId())
+                    .group(group)
                     .groupName(group.getName())
                     .ungrouped(false)
                     .resources(groupedResources)
@@ -1320,6 +1448,12 @@ public class AdminController {
                     .build());
         }
 
+        result.add(AdminResourceGroupViewModel.builder()
+                .groupId(null)
+                .groupName("Ungrouped")
+                .ungrouped(true)
+                .resources(ungrouped)
+                .build());
         return result;
     }
 
