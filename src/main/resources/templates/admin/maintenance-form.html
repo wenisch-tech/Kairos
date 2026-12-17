@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:text="${editMode} ? 'Edit Maintenance Window' : 'New Maintenance Window'">Maintenance - Kairos Admin</title>
+    <th:block th:replace="~{layout :: assets}"></th:block>
+    <th:block th:utext="${customHeadersHtml}"></th:block>
+</head>
+<body class="admin-page" x-data="{ navOpen: false }">
+<nav th:replace="~{admin/layout :: adminNavbar}"></nav>
+
+<div class="admin-shell">
+    <div class="admin-frame">
+        <aside th:replace="~{admin/layout :: adminSidebar}"></aside>
+        <div class="admin-content" id="main-content">
+            <th:block th:replace="~{layout :: feedback}"></th:block>
+
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="heading-md mb-0">
+                    <i class="me-2" data-icon="calendar" aria-hidden="true"></i>
+                    <span th:text="${editMode} ? 'Edit Maintenance Window' : 'New Maintenance Window'">Maintenance</span>
+                </h1>
+                <a class="ui-btn ui-btn-outline-secondary" th:href="@{/admin/maintenance}">
+                    <i class="me-1" data-icon="arrow-left" aria-hidden="true"></i>Back
+                </a>
+            </div>
+
+            <div class="ui-card">
+                <div class="ui-card-body">
+                    <form th:action="${editMode} ? @{/admin/maintenance/edit/{id}(id=${window.id})} : @{/admin/maintenance/new}"
+                          method="post"
+                          x-data="{ scope: 'ALL' }"
+                          x-init="scope = $refs.scopeAll.checked ? 'ALL' : 'SCOPED'">
+
+                        <div class="mb-4">
+                            <label class="ui-form-label font-semibold" for="name">Name</label>
+                            <input type="text" class="ui-form-control" id="name" name="name" required maxlength="255"
+                                   th:value="${window.name}" placeholder="e.g. Database upgrade">
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="ui-form-label" for="description">Description</label>
+                            <input type="text" class="ui-form-control" id="description" name="description" maxlength="1000"
+                                   th:value="${window.description}">
+                        </div>
+
+                        <div class="mb-2 text-muted">
+                            Times are in <strong th:text="${@kairosTime.timeZoneLabel()}">UTC</strong>.
+                        </div>
+                        <div class="ui-grid gap-4 mb-4">
+                            <div class="md:col-span-6">
+                                <label class="ui-form-label" for="startAt">Start</label>
+                                <input type="datetime-local" class="ui-form-control" id="startAt" name="startAt" required
+                                       th:value="${@kairosTime.formatHtmlInput(window.startAt)}">
+                            </div>
+                            <div class="md:col-span-6">
+                                <label class="ui-form-label" for="endAt">End</label>
+                                <input type="datetime-local" class="ui-form-control" id="endAt" name="endAt" required
+                                       th:value="${@kairosTime.formatHtmlInput(window.endAt)}">
+                            </div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="ui-form-label" for="recurrence">Repeats</label>
+                            <select class="ui-form-select" id="recurrence" name="recurrence">
+                                <option th:each="r : ${recurrences}" th:value="${r}"
+                                        th:selected="${window.recurrence == r}"
+                                        th:text="${r.name == 'NONE' ? 'Once' : (r.name == 'DAILY' ? 'Every day' : 'Every week')}">Once</option>
+                            </select>
+                            <div class="ui-form-text">Recurring windows repeat at the same local time, for the same duration as the first one.</div>
+                        </div>
+
+                        <div class="ui-form-check mb-4">
+                            <input class="ui-form-check-input" type="checkbox" id="active" name="active" value="true"
+                                   th:checked="${window.active}">
+                            <label class="ui-form-check-label" for="active">Enabled</label>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="ui-form-label font-semibold">Scope</label>
+                            <div class="ui-form-check ui-form-check-inline">
+                                <input class="ui-form-check-input" type="radio" name="scopeType" id="scopeAll" value="ALL"
+                                       x-ref="scopeAll" x-on:change="scope = 'ALL'"
+                                       th:checked="${window.scopeType == null or window.scopeType.name == 'ALL'}">
+                                <label class="ui-form-check-label" for="scopeAll">All resources</label>
+                            </div>
+                            <div class="ui-form-check ui-form-check-inline">
+                                <input class="ui-form-check-input" type="radio" name="scopeType" id="scopeScoped" value="SCOPED"
+                                       x-on:change="scope = 'SCOPED'"
+                                       th:checked="${window.scopeType != null and window.scopeType.name == 'SCOPED'}">
+                                <label class="ui-form-check-label" for="scopeScoped">Selected groups/resources</label>
+                            </div>
+                        </div>
+
+                        <div class="ui-grid gap-4 mb-6" x-show="scope === 'SCOPED'" x-cloak>
+                            <div class="md:col-span-6">
+                                <label class="ui-form-label" for="scopedGroupIds">Groups</label>
+                                <select class="ui-form-select" id="scopedGroupIds" name="scopedGroupIds" multiple size="8"
+                                        :disabled="scope !== 'SCOPED'">
+                                    <option th:each="g : ${allGroups}" th:value="${g.id}" th:text="${g.name}"
+                                            th:selected="${window.scopedGroups != null and #lists.contains(window.scopedGroups.![id], g.id)}">Group</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-6">
+                                <label class="ui-form-label" for="scopedResourceIds">Resources</label>
+                                <select class="ui-form-select" id="scopedResourceIds" name="scopedResourceIds" multiple size="8"
+                                        :disabled="scope !== 'SCOPED'">
+                                    <option th:each="r : ${allResources}" th:value="${r.id}" th:text="${r.name}"
+                                            th:selected="${window.scopedResources != null and #lists.contains(window.scopedResources.![id], r.id)}">Resource</option>
+                                </select>
+                            </div>
+                            <div class="ui-form-text md:col-span-12">Hold Ctrl/⌘ to select several. A resource is covered if it or any of its groups is selected.</div>
+                        </div>
+
+                        <div class="flex gap-2">
+                            <button type="submit" class="ui-btn ui-btn-primary">
+                                <i class="me-1" data-icon="save" aria-hidden="true"></i>Save
+                            </button>
+                            <a class="ui-btn ui-btn-outline-secondary" th:href="@{/admin/maintenance}">Cancel</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script th:src="@{/js/kairos.js}"></script>
+</body>
+</html>

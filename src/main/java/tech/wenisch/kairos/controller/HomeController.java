@@ -65,6 +65,7 @@ public class HomeController {
     private final ResourceService resourceService;
     private final CheckExecutorService checkExecutorService;
     private final AnnouncementService announcementService;
+    private final tech.wenisch.kairos.service.MaintenanceWindowService maintenanceWindowService;
     private final ApplicationVersionService applicationVersionService;
     private final ResourceTypeConfigRepository resourceTypeConfigRepository;
     private final OutageService outageService;
@@ -133,6 +134,7 @@ public class HomeController {
         model.addAttribute("initialDashboardViewMode", initialDashboardViewMode);
         addFaviconVersions(model, authentication);
         model.addAttribute("announcements", announcementService.findAllActiveForPublicView());
+        model.addAttribute("activeMaintenance", maintenanceWindowService.findOngoing());
         model.addAttribute("allowPublicAdd", allowPublicAdd);
         model.addAttribute("allowResourceSubmit", allowResourceSubmit);
         model.addAttribute("showResourceUrl", shouldShowResourceUrl(authentication));

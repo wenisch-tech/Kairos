@@ -69,6 +69,14 @@
     </div>
 
 
+    <div class="mb-6" th:if="${activeMaintenance != null and #lists.size(activeMaintenance) > 0}">
+        <div class="announcement-card announcement-warning p-4 rounded border" th:each="m : ${activeMaintenance}">
+            <strong><i class="me-2" data-icon="calendar" aria-hidden="true"></i>Maintenance in progress: <span th:text="${m.name}">name</span></strong>
+            <div th:if="${m.description != null}" th:text="${m.description}">description</div>
+            <small class="text-muted block mt-1">Affected checks are paused until the window ends.</small>
+        </div>
+    </div>
+
     <div class="mb-6" th:if="${#lists.size(announcements) > 0}">
         <div class="flex justify-between items-center mb-2">
             <h2 class="heading-sm mb-0"><i class="me-2" data-icon="megaphone" aria-hidden="true"></i>Announcements</h2>

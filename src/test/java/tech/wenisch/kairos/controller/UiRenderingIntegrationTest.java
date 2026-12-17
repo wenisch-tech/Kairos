@@ -42,7 +42,7 @@ class UiRenderingIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"settings", "resources", "resource-types", "resource-discovery",
             "outages", "check-history", "announcements", "announcements/new", "users", "api-keys",
-            "proxy-config", "custom-headers", "embed", "about", "notification-providers", "notification-providers/new", "notification-policies", "notification-policies/new"})
+            "proxy-config", "custom-headers", "embed", "about", "notification-providers", "notification-providers/new", "notification-policies", "notification-policies/new", "maintenance", "maintenance/new"})
     void adminPagesShareNavigationAndRenderFeedback(String page) throws Exception {
         mvc.perform(get("/admin/" + page).with(user("admin@example.com").roles("ADMIN")).flashAttr("successMessage", "Saved successfully")
                         .flashAttr("errorMessage", "Please review your settings"))

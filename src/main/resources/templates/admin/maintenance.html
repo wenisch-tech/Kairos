@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"
+      xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance - Kairos Admin</title>
+    <th:block th:replace="~{layout :: assets}"></th:block>
+    <th:block th:utext="${customHeadersHtml}"></th:block>
+</head>
+<body class="admin-page" x-data="{ navOpen: false }">
+<nav th:replace="~{admin/layout :: adminNavbar}"></nav>
+
+<div class="admin-shell">
+    <div class="admin-frame">
+        <aside th:replace="~{admin/layout :: adminSidebar}"></aside>
+
+        <div class="admin-content" id="main-content">
+            <th:block th:replace="~{layout :: feedback}"></th:block>
+
+            <div class="flex justify-between items-center mb-6">
+                <h1 class="heading-md mb-0"><i class="me-2" data-icon="calendar" aria-hidden="true"></i>Maintenance windows</h1>
+                <a th:href="@{/admin/maintenance/new}" class="ui-btn ui-btn-primary">
+                    <i class="me-1" data-icon="circle-plus" aria-hidden="true"></i>Schedule maintenance
+                </a>
+            </div>
+
+            <p class="text-muted mb-4">
+                While a window is ongoing, the covered resources are not probed, no outage is opened, no notification is sent,
+                and the skipped checks do not count towards uptime. Times are shown in
+                <strong th:text="${@kairosTime.timeZoneLabel()}">UTC</strong>.
+            </p>
+
+            <div class="ui-card">
+                <div class="ui-card-body p-0">
+                    <div th:if="${#lists.isEmpty(windows)}" class="p-4">
+                        <p class="text-muted mb-0">No maintenance windows scheduled.</p>
+                    </div>
+                    <div class="ui-table-responsive" th:unless="${#lists.isEmpty(windows)}"><table class="ui-table ui-table-hover mb-0">
+                        <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Status</th>
+                            <th>Start</th>
+                            <th>End</th>
+                            <th>Repeats</th>
+                            <th>Scope</th>
+                            <th>Actions</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="w : ${windows}">
+                            <td th:text="${w.name}">Name</td>
+                            <td>
+                                <span th:if="${!w.active}" class="ui-badge tone-secondary">Disabled</span>
+                                <span th:if="${w.active and #lists.contains(ongoingIds, w.id)}" class="ui-badge tone-warning text-ink">Ongoing</span>
+                                <span th:if="${w.active and !#lists.contains(ongoingIds, w.id)}" class="ui-badge tone-info text-ink">Scheduled</span>
+                            </td>
+                            <td th:text="${@kairosTime.format(w.startAt, 'yyyy-MM-dd HH:mm')}">-</td>
+                            <td th:text="${@kairosTime.format(w.endAt, 'yyyy-MM-dd HH:mm')}">-</td>
+                            <td th:text="${w.recurrence.name == 'NONE'} ? 'Once' : ${w.recurrence.name == 'DAILY' ? 'Daily' : 'Weekly'}">Once</td>
+                            <td th:text="${w.scopeType.name == 'ALL'} ? 'All resources' : 'Selected groups/resources'">All</td>
+                            <td>
+                                <a th:href="@{/admin/maintenance/edit/{id}(id=${w.id})}" class="ui-btn ui-btn-outline-primary ui-btn-sm" aria-label="Edit">
+                                    <i class="" data-icon="pencil" aria-hidden="true"></i>
+                                </a>
+                                <form th:action="@{/admin/maintenance/delete/{id}(id=${w.id})}" method="post" class="inline"
+                                      onsubmit="return confirm('Delete this maintenance window?')">
+                                    <button type="submit" class="ui-btn ui-btn-danger ui-btn-sm" aria-label="Delete"><i class="" data-icon="trash-2" aria-hidden="true"></i></button>
+                                </form>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script th:src="@{/js/kairos.js}"></script>
+</body>
+</html>

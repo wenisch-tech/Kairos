@@ -68,6 +68,9 @@ class CheckExecutorServiceTest {
     @Mock
     private CheckAuditService checkAuditService;
 
+    @Mock
+    private MaintenanceWindowService maintenanceWindowService;
+
     private CheckExecutorService checkExecutorService;
 
     @BeforeEach
@@ -85,7 +88,8 @@ class CheckExecutorServiceTest {
                 configRepository,
                 resourceDiscoveryRepository,
                 discoveryConfigRepository,
-                checkAuditService
+                checkAuditService,
+                maintenanceWindowService
         );
     }
 
@@ -247,5 +251,20 @@ class CheckExecutorServiceTest {
 
         verify(httpCheckService, org.mockito.Mockito.timeout(2000).times(1)).check(custom);
         verify(httpCheckService, org.mockito.Mockito.timeout(2000).times(1)).check(typeDefault);
+    }
+
+    @Test
+    void checksAreSkippedAndRecordedAsMaintenanceDuringAWindow() {
+        MonitoredResource resource = MonitoredResource.builder().id(9L).name("db").target("http://db")
+                .active(true).resourceType(ResourceType.HTTP).build();
+        tech.wenisch.kairos.entity.MaintenanceWindow window = tech.wenisch.kairos.entity.MaintenanceWindow.builder()
+                .name("upgrade").build();
+        when(maintenanceWindowService.findActiveFor(resource)).thenReturn(Optional.of(window));
+        when(configRepository.findByTypeName("HTTP")).thenReturn(Optional.empty());
+
+        assertThat(checkExecutorService.runImmediateCheck(resource)).isTrue();
+
+        verify(maintenanceWindowService, org.mockito.Mockito.timeout(2000)).recordMaintenanceCheck(resource, window);
+        verify(httpCheckService, never()).check(any());
     }
 }

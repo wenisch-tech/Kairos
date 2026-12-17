@@ -46,6 +46,7 @@ public class CheckExecutorService {
     private final ResourceDiscoveryRepository resourceDiscoveryRepository;
     private final DiscoveryServiceConfigRepository discoveryConfigRepository;
     private final CheckAuditService checkAuditService;
+    private final MaintenanceWindowService maintenanceWindowService;
 
     private final Map<String, Long> lastRunTimeMap = new ConcurrentHashMap<>();
     private final Map<String, ExecutorService> executorMap = new ConcurrentHashMap<>();
@@ -64,7 +65,8 @@ public class CheckExecutorService {
             ResourceTypeConfigRepository configRepository,
             ResourceDiscoveryRepository resourceDiscoveryRepository,
             DiscoveryServiceConfigRepository discoveryConfigRepository,
-            CheckAuditService checkAuditService) {
+            CheckAuditService checkAuditService,
+            MaintenanceWindowService maintenanceWindowService) {
         this.httpCheckService = httpCheckService;
         this.dockerCheckService = dockerCheckService;
         this.tcpCheckService = tcpCheckService;
@@ -78,6 +80,7 @@ public class CheckExecutorService {
         this.resourceDiscoveryRepository = resourceDiscoveryRepository;
         this.discoveryConfigRepository = discoveryConfigRepository;
         this.checkAuditService = checkAuditService;
+        this.maintenanceWindowService = maintenanceWindowService;
     }
 
     @Scheduled(fixedDelay = 30000)
@@ -292,6 +295,14 @@ public class CheckExecutorService {
 
     private void executeCheck(MonitoredResource resource, ResourceType type, String kind, String triggeredBy) {
         try {
+            var maintenance = maintenanceWindowService.findActiveFor(resource);
+            if (maintenance.isPresent()) {
+                // No probe during maintenance: record a placeholder so no outage opens and uptime is unaffected.
+                maintenanceWindowService.recordMaintenanceCheck(resource, maintenance.get());
+                checkAuditService.record(kind, resource.getName(), resource.getTarget(), triggeredBy,
+                        MaintenanceWindowService.MAINTENANCE_ERROR_CODE);
+                return;
+            }
             if (type == ResourceType.HTTP) {
                 publishCheckingState(resource);
                 tech.wenisch.kairos.entity.CheckResult cr = httpCheckService.check(resource);
