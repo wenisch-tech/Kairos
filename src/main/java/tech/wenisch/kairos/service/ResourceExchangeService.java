@@ -96,6 +96,14 @@ public class ResourceExchangeService {
             resource.setActive(readBoolean(node, "active", true));
             resource.setCheckIntervalSeconds(readInt(node, "checkIntervalSeconds").orElse(null));
             resource.setTimeoutSeconds(readInt(node, "timeoutSeconds").orElse(null));
+            resource.setDnsRecordType(firstText(node, "dnsRecordType"));
+            resource.setDnsExpectedValue(firstText(node, "dnsExpectedValue"));
+            String importedToken = firstText(node, "heartbeatToken");
+            if (importedToken != null && !importedToken.isBlank()) {
+                resource.setHeartbeatToken(importedToken.trim());
+            }
+            resource.setHeartbeatIntervalSeconds(readInt(node, "heartbeatIntervalSeconds").orElse(null));
+            resource.setHeartbeatGraceSeconds(readInt(node, "heartbeatGraceSeconds").orElse(null));
             resource.setHttpMethod(firstText(node, "httpMethod"));
             resource.setExpectedStatusCodes(firstText(node, "expectedStatusCodes"));
             resource.setBodyKeyword(firstText(node, "bodyKeyword"));
@@ -143,6 +151,16 @@ public class ResourceExchangeService {
         }
         if (resource.getTimeoutSeconds() != null) {
             node.put("timeoutSeconds", resource.getTimeoutSeconds());
+        }
+        putIfPresent(node, "dnsRecordType", resource.getDnsRecordType());
+        putIfPresent(node, "dnsExpectedValue", resource.getDnsExpectedValue());
+        // The token is a credential, but the export is admin-only and a re-import must keep the push URL working.
+        putIfPresent(node, "heartbeatToken", resource.getHeartbeatToken());
+        if (resource.getHeartbeatIntervalSeconds() != null) {
+            node.put("heartbeatIntervalSeconds", resource.getHeartbeatIntervalSeconds());
+        }
+        if (resource.getHeartbeatGraceSeconds() != null) {
+            node.put("heartbeatGraceSeconds", resource.getHeartbeatGraceSeconds());
         }
         if (resource.getResourceType() == ResourceType.HTTP) {
             putIfPresent(node, "httpMethod", resource.getHttpMethod());

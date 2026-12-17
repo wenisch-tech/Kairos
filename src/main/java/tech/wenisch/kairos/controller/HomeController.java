@@ -138,7 +138,7 @@ public class HomeController {
         model.addAttribute("allowPublicAdd", allowPublicAdd);
         model.addAttribute("allowResourceSubmit", allowResourceSubmit);
         model.addAttribute("showResourceUrl", shouldShowResourceUrl(authentication));
-        model.addAttribute("resourceTypes", ResourceType.manuallyCreatable());
+        model.addAttribute("resourceTypes", ResourceType.publiclySubmittable());
         InstantCheckService.InstantCheckSettings instantCheckSettings = instantCheckService.getSettings();
         model.addAttribute("instantCheckEnabled", instantCheckSettings.enabled());
         model.addAttribute("instantCheckAvailableForCurrentUser",
@@ -225,6 +225,10 @@ public class HomeController {
 
         if (name == null || name.isBlank() || target == null || target.isBlank()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Name and target are required.");
+            return "redirect:/";
+        }
+        if (!java.util.Arrays.asList(ResourceType.publiclySubmittable()).contains(resourceType)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "This resource type can only be created by an administrator.");
             return "redirect:/";
         }
 

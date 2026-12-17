@@ -338,6 +338,10 @@ public class ApiController {
                 .checkIntervalSeconds(dto.getCheckIntervalSeconds() == null ? null
                         : Math.max(CheckExecutorService.MIN_RESOURCE_INTERVAL_SECONDS, dto.getCheckIntervalSeconds()))
                 .timeoutSeconds(dto.getTimeoutSeconds())
+                .dnsRecordType(dto.getDnsRecordType())
+                .dnsExpectedValue(dto.getDnsExpectedValue())
+                .heartbeatIntervalSeconds(dto.getHeartbeatIntervalSeconds())
+                .heartbeatGraceSeconds(dto.getHeartbeatGraceSeconds())
                 .httpMethod(dto.getHttpMethod())
                 .expectedStatusCodes(dto.getExpectedStatusCodes())
                 .bodyKeyword(dto.getBodyKeyword())

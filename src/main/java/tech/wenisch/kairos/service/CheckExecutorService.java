@@ -36,6 +36,9 @@ public class CheckExecutorService {
     private final HttpCheckService httpCheckService;
     private final DockerCheckService dockerCheckService;
     private final TcpCheckService tcpCheckService;
+    private final PingCheckService pingCheckService;
+    private final DnsCheckService dnsCheckService;
+    private final HeartbeatService heartbeatService;
     private final DockerRepositorySyncService dockerRepositorySyncService;
     private final OpenshiftRouteSyncService openshiftRouteSyncService;
     private final LiteLlmSyncService liteLlmSyncService;
@@ -56,6 +59,9 @@ public class CheckExecutorService {
             HttpCheckService httpCheckService,
             DockerCheckService dockerCheckService,
             TcpCheckService tcpCheckService,
+            PingCheckService pingCheckService,
+            DnsCheckService dnsCheckService,
+            HeartbeatService heartbeatService,
             DockerRepositorySyncService dockerRepositorySyncService,
             OpenshiftRouteSyncService openshiftRouteSyncService,
             LiteLlmSyncService liteLlmSyncService,
@@ -70,6 +76,9 @@ public class CheckExecutorService {
         this.httpCheckService = httpCheckService;
         this.dockerCheckService = dockerCheckService;
         this.tcpCheckService = tcpCheckService;
+        this.pingCheckService = pingCheckService;
+        this.dnsCheckService = dnsCheckService;
+        this.heartbeatService = heartbeatService;
         this.dockerRepositorySyncService = dockerRepositorySyncService;
         this.openshiftRouteSyncService = openshiftRouteSyncService;
         this.liteLlmSyncService = liteLlmSyncService;
@@ -316,6 +325,13 @@ public class CheckExecutorService {
             } else if (type == ResourceType.TCP) {
                 publishCheckingState(resource);
                 tech.wenisch.kairos.entity.CheckResult cr = tcpCheckService.check(resource);
+                String result = cr != null && cr.getStatus() != null ? cr.getStatus().name() : "UNKNOWN";
+                checkAuditService.record(kind, resource.getName(), resource.getTarget(), triggeredBy, result);
+            } else if (type == ResourceType.PING || type == ResourceType.DNS || type == ResourceType.HEARTBEAT) {
+                publishCheckingState(resource);
+                tech.wenisch.kairos.entity.CheckResult cr = type == ResourceType.PING ? pingCheckService.check(resource)
+                        : type == ResourceType.DNS ? dnsCheckService.check(resource)
+                        : heartbeatService.check(resource);
                 String result = cr != null && cr.getStatus() != null ? cr.getStatus().name() : "UNKNOWN";
                 checkAuditService.record(kind, resource.getName(), resource.getTarget(), triggeredBy, result);
             }

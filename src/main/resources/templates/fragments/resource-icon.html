@@ -7,7 +7,7 @@
     <img th:if="${version != null}" class="resource-favicon me-2" width="16" height="16" alt="" aria-hidden="true"
          th:src="@{/resources/{id}/favicon(id=${resource.id},v=${version})}">
     <i th:unless="${version != null}" class="me-2" aria-hidden="true"
-       th:attr="data-icon=${resource.resourceType.name == 'HTTP'} ? 'globe' : (${resource.resourceType.name == 'DOCKER'} ? 'box' : (${resource.resourceType.name == 'TCP'} ? 'server' : 'boxes'))"></i>
+       th:attr="data-icon=${resource.resourceType.name == 'HTTP'} ? 'globe' : (${resource.resourceType.name == 'DOCKER'} ? 'box' : (${resource.resourceType.name == 'TCP'} ? 'server' : (${resource.resourceType.name == 'PING'} ? 'activity' : (${resource.resourceType.name == 'DNS'} ? 'network' : (${resource.resourceType.name == 'HEARTBEAT'} ? 'zap' : 'boxes')))))"></i>
 </th:block>
 </body>
 </html>

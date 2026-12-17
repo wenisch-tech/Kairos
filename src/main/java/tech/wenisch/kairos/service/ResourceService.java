@@ -66,6 +66,15 @@ public class ResourceService {
         if (resource.getCreatedAt() == null) {
             resource.setCreatedAt(applicationTimeService.now());
         }
+        if (resource.getResourceType() == tech.wenisch.kairos.entity.ResourceType.HEARTBEAT) {
+            // The push URL secret is generated, never typed in. The target is only a label.
+            if (resource.getHeartbeatToken() == null || resource.getHeartbeatToken().isBlank()) {
+                resource.setHeartbeatToken(HeartbeatService.newToken());
+            }
+            if (resource.getTarget() == null || resource.getTarget().isBlank()) {
+                resource.setTarget("heartbeat:" + java.util.UUID.randomUUID());
+            }
+        }
         MonitoredResource saved = resourceRepository.save(resource);
         metricsService.registerOrUpdateResource(saved);
         return saved;

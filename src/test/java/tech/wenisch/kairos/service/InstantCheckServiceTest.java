@@ -15,6 +15,7 @@ import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -37,7 +38,8 @@ class InstantCheckServiceTest {
 
     @BeforeEach
     void setUp() {
-        instantCheckService = new InstantCheckService(resourceTypeConfigRepository, httpCheckService, dockerCheckService, tcpCheckService);
+        instantCheckService = new InstantCheckService(resourceTypeConfigRepository, httpCheckService, dockerCheckService, tcpCheckService,
+                mock(PingCheckService.class), mock(DnsCheckService.class));
     }
 
     @Test

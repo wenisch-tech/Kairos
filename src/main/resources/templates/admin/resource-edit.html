@@ -82,12 +82,66 @@
                             <div class="ui-form-text">Minimum 30. Leave empty to use the interval of the resource type.</div>
                         </div>
 
-                        <div class="mb-4" x-show="resourceType !== 'DOCKER'" x-cloak>
+                        <div class="mb-4" x-show="['HTTP','TCP','PING','DNS'].includes(resourceType)" x-cloak>
                             <label class="ui-form-label" for="timeoutSeconds">Timeout (seconds)</label>
                             <input type="number" class="ui-form-control" id="timeoutSeconds" name="timeoutSeconds"
                                    min="1" max="300" step="1" placeholder="Default" th:value="${resource.timeoutSeconds}"
-                                   :disabled="resourceType === 'DOCKER'">
-                            <div class="ui-form-text">Applies to HTTP and TCP checks. Empty uses the default (HTTP 15 s, TCP 10 s).</div>
+                                   :disabled="!['HTTP','TCP','PING','DNS'].includes(resourceType)">
+                            <div class="ui-form-text">Applies to HTTP, TCP, PING and DNS checks. Empty uses the default (HTTP 15 s, TCP 10 s, PING and DNS 5 s).</div>
+                        </div>
+
+                        <div x-show="resourceType === 'DNS'" x-cloak>
+                            <h6 class="mb-3">DNS check options</h6>
+                            <div class="mb-4">
+                                <label class="ui-form-label" for="dnsRecordType">Record type</label>
+                                <select class="ui-form-select" id="dnsRecordType" name="dnsRecordType" :disabled="resourceType !== 'DNS'">
+                                    <option th:each="t : ${T(java.util.List).of('ANY','A','AAAA')}" th:value="${t}"
+                                            th:text="${t == 'ANY' ? 'A or AAAA' : t}"
+                                            th:selected="${(resource.dnsRecordType ?: 'ANY') == t}">ANY</option>
+                                </select>
+                            </div>
+                            <div class="mb-6">
+                                <label class="ui-form-label" for="dnsExpectedValue">Expected addresses</label>
+                                <input type="text" class="ui-form-control" id="dnsExpectedValue" name="dnsExpectedValue" maxlength="1000"
+                                       placeholder="203.0.113.10, 2001:db8::10" th:value="${resource.dnsExpectedValue}"
+                                       :disabled="resourceType !== 'DNS'">
+                                <div class="ui-form-text">Every listed address must be among the answers. Empty only requires that the name resolves. The target is the host name.</div>
+                            </div>
+                        </div>
+
+                        <div x-show="resourceType === 'HEARTBEAT'" x-cloak>
+                            <h6 class="mb-3">Heartbeat options</h6>
+                            <div class="mb-4" th:if="${resource.heartbeatToken != null}">
+                                <label class="ui-form-label">Push URL</label>
+                                <input type="text" class="ui-form-control font-mono" readonly onclick="this.select()"
+                                       th:value="@{/api/heartbeat/{t}(t=${resource.heartbeatToken})}"
+                                       x-data x-init="$el.value = location.origin + $el.value">
+                                <div class="ui-form-text">
+                                    Call it with GET or POST from the monitored job, e.g. <code>curl -fsS &lt;url&gt;</code> at the end of a cron script.
+                                    Anyone with this URL can report the resource as alive, so keep it secret.
+                                </div>
+                                <button type="submit" class="ui-btn ui-btn-outline-danger ui-btn-sm mt-2" formnovalidate
+                                        th:formaction="@{/admin/resources/heartbeat-token/{id}(id=${resource.id})}" formmethod="post"
+                                        onclick="return confirm('Create a new URL? The current one stops working immediately.')">
+                                    Create a new URL
+                                </button>
+                            </div>
+                            <div class="mb-4">
+                                <label class="ui-form-label" for="heartbeatIntervalSeconds">Expected interval (seconds)</label>
+                                <input type="number" class="ui-form-control" id="heartbeatIntervalSeconds" name="heartbeatIntervalSeconds"
+                                       min="1" step="1" placeholder="300" th:value="${resource.heartbeatIntervalSeconds}"
+                                       :disabled="resourceType !== 'HEARTBEAT'">
+                            </div>
+                            <div class="mb-4">
+                                <label class="ui-form-label" for="heartbeatGraceSeconds">Grace period (seconds)</label>
+                                <input type="number" class="ui-form-control" id="heartbeatGraceSeconds" name="heartbeatGraceSeconds"
+                                       min="0" step="1" placeholder="60" th:value="${resource.heartbeatGraceSeconds}"
+                                       :disabled="resourceType !== 'HEARTBEAT'">
+                                <div class="ui-form-text">
+                                    The resource goes down when no heartbeat arrived within interval plus grace.
+                                    Set the check interval above to at most the interval so a miss is noticed promptly.
+                                </div>
+                            </div>
                         </div>
 
                         <div x-show="resourceType === 'HTTP'" x-cloak>

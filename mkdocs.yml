@@ -57,6 +57,7 @@ nav:
       - Instant Check: instant-check.md
       - Docker Pullability: docker-pullability.md
       - TCP Port Checks: tcp-checks.md
+      - Ping, DNS and Heartbeat: ping-dns-heartbeat-checks.md
       - Import / Export: importexport.md
       - Embed Status Widget: embed.md
       - Announcements: announcements.md

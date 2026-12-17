@@ -249,11 +249,15 @@
                             <option th:each="type : ${resourceTypes}" th:value="${type}" th:text="${type}">TYPE</option>
                         </select>
                     </div>
-                    <div class="mb-4">
+                    <div class="mb-4" x-show="resourceType !== 'HEARTBEAT'">
                         <label class="ui-form-label">Target</label>
-                        <input type="text" class="ui-form-control" name="target" required
-                               placeholder="https://example.com, nginx:latest, or ghcr.io/jfwenisch">
-                           <div class="ui-form-text">URL or Docker image name.</div>
+                        <input type="text" class="ui-form-control" name="target" :required="resourceType !== 'HEARTBEAT'"
+                               :disabled="resourceType === 'HEARTBEAT'"
+                               placeholder="https://example.com, nginx:latest, db:5432, or host name">
+                           <div class="ui-form-text">URL, Docker image name, host:port, or host name (PING and DNS).</div>
+                    </div>
+                    <div class="mb-4 text-muted" x-show="resourceType === 'HEARTBEAT'" x-cloak>
+                        A secret push URL is created when you save. Open the resource afterwards to copy it and set the expected interval.
                     </div>
                     <div class="mb-4">
                         <label class="ui-form-label">Groups</label>

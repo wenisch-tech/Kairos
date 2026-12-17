@@ -109,6 +109,11 @@ public class DataInitializer implements ApplicationRunner {
             log.info("Created default ResourceTypeConfig for TCP");
         }
 
+        createDefaultTypeConfig("PING", 1, 5);
+        createDefaultTypeConfig("DNS", 5, 5);
+        // Heartbeats are evaluated against their own interval, so a short check interval only sharpens detection.
+        createDefaultTypeConfig("HEARTBEAT", 1, 2);
+
         if (resourceTypeConfigRepository.findByTypeName("LITELLM_MODEL").isEmpty()) {
             resourceTypeConfigRepository.save(ResourceTypeConfig.builder()
                     .typeName("LITELLM_MODEL")
@@ -153,5 +158,24 @@ public class DataInitializer implements ApplicationRunner {
                     .build());
             log.info("Created default DiscoveryServiceConfig for LITELLM");
         }
+    }
+
+    private void createDefaultTypeConfig(String typeName, int intervalMinutes, int parallelism) {
+        if (resourceTypeConfigRepository.findByTypeName(typeName).isPresent()) {
+            return;
+        }
+        resourceTypeConfigRepository.save(ResourceTypeConfig.builder()
+                .typeName(typeName)
+                .checkIntervalMinutes(intervalMinutes)
+                .parallelism(parallelism)
+                .allowPublicAdd(false)
+                .checkHistoryRetentionEnabled(true)
+                .checkHistoryRetentionIntervalMinutes(60)
+                .checkHistoryRetentionDays(31)
+                .outageRetentionEnabled(true)
+                .outageRetentionIntervalHours(12)
+                .outageRetentionDays(31)
+                .build());
+        log.info("Created default ResourceTypeConfig for {}", typeName);
     }
 }

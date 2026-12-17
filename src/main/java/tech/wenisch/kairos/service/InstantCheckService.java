@@ -24,6 +24,8 @@ public class InstantCheckService {
     private final HttpCheckService httpCheckService;
     private final DockerCheckService dockerCheckService;
     private final TcpCheckService tcpCheckService;
+    private final PingCheckService pingCheckService;
+    private final DnsCheckService dnsCheckService;
 
     public InstantCheckSettings getSettings() {
         List<ResourceTypeConfig> configs = resourceTypeConfigRepository.findAll();
@@ -79,6 +81,20 @@ public class InstantCheckService {
         }
         if (resourceType == ResourceType.TCP) {
             return tcpCheckService.probe(target, skipTls, useStoredAuth);
+        }
+        if (resourceType == ResourceType.PING) {
+            return pingCheckService.probe(target);
+        }
+        if (resourceType == ResourceType.DNS) {
+            return dnsCheckService.probe(target);
+        }
+        if (resourceType == ResourceType.HEARTBEAT) {
+            return tech.wenisch.kairos.dto.InstantCheckExecutionResult.builder()
+                    .status(tech.wenisch.kairos.entity.CheckStatus.UNKNOWN)
+                    .message("Heartbeat monitors cannot be checked instantly; they wait for the monitored job to report in.")
+                    .errorCode("UNSUPPORTED")
+                    .latencyMs(0L)
+                    .build();
         }
         return httpCheckService.probe(target, skipTls, useStoredAuth);
     }

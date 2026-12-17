@@ -1,6 +1,7 @@
 package tech.wenisch.kairos.entity;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.*;
@@ -41,6 +42,31 @@ public class MonitoredResource {
 
     /** Overrides the request/connect timeout (HTTP and TCP checks). Null uses the default. */
     private Integer timeoutSeconds;
+
+    // --- DNS check options ---
+
+    /** A, AAAA or ANY (default). */
+    @Column(length = 8)
+    private String dnsRecordType;
+
+    /** Comma-separated addresses that must all be among the resolved ones. Blank only requires resolution. */
+    @Column(length = 1000)
+    private String dnsExpectedValue;
+
+    // --- Heartbeat (push) options ---
+
+    /** Secret in the push URL. Never serialized; shown only to admins. */
+    @JsonIgnore
+    @Column(length = 64)
+    private String heartbeatToken;
+
+    /** Expected time between heartbeats. Null means 300 s. */
+    private Integer heartbeatIntervalSeconds;
+
+    /** Extra time allowed after the interval before the resource counts as down. Null means 60 s. */
+    private Integer heartbeatGraceSeconds;
+
+    private LocalDateTime lastHeartbeatAt;
 
     // --- HTTP check options. Defaults reproduce the previous behaviour: GET, 2xx is up, no body check. ---
 

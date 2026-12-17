@@ -39,6 +39,15 @@ class CheckExecutorServiceTest {
     private TcpCheckService tcpCheckService;
 
     @Mock
+    private PingCheckService pingCheckService;
+
+    @Mock
+    private DnsCheckService dnsCheckService;
+
+    @Mock
+    private HeartbeatService heartbeatService;
+
+    @Mock
     private DockerRepositorySyncService dockerRepositorySyncService;
 
     @Mock
@@ -79,6 +88,9 @@ class CheckExecutorServiceTest {
                 httpCheckService,
                 dockerCheckService,
                 tcpCheckService,
+                pingCheckService,
+                dnsCheckService,
+                heartbeatService,
                 dockerRepositorySyncService,
                 openshiftRouteSyncService,
                 liteLlmSyncService,

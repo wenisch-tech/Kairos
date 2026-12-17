@@ -640,16 +640,20 @@ public class AdminController {
     @PostMapping("/resources/add")
     public String addResource(@RequestParam String name,
                               @RequestParam ResourceType resourceType,
-                              @RequestParam String target,
+                              @RequestParam(defaultValue = "") String target,
                               @RequestParam(name = "skipTLS", defaultValue = "false") boolean skipTls,
                       @RequestParam(name = "recursive", defaultValue = "false") boolean recursive,
                               @RequestParam(name = "groupIds", required = false) List<Long> groupIds,
                               @RequestParam(defaultValue = "0") int displayOrder,
                               RedirectAttributes redirectAttributes) {
+        if (resourceType != ResourceType.HEARTBEAT && (target == null || target.isBlank())) {
+            redirectAttributes.addFlashAttribute("errorMessage", "A target is required.");
+            return "redirect:/admin/resources";
+        }
         MonitoredResource resource = MonitoredResource.builder()
                 .name(name)
                 .resourceType(resourceType)
-                .target(target)
+                .target(target == null ? "" : target.trim())
                 .skipTls(skipTls)
                 .recursive(resourceType == ResourceType.DOCKER && recursive)
                 .active(true)
@@ -711,6 +715,10 @@ public class AdminController {
                                  @RequestParam(name = "requestHeaders", required = false) String requestHeaders,
                                  @RequestParam(name = "requestBody", required = false) String requestBody,
                                  @RequestParam(name = "followRedirects", defaultValue = "false") boolean followRedirects,
+                                 @RequestParam(name = "dnsRecordType", required = false) String dnsRecordType,
+                                 @RequestParam(name = "dnsExpectedValue", required = false) String dnsExpectedValue,
+                                 @RequestParam(name = "heartbeatIntervalSeconds", required = false) Integer heartbeatIntervalSeconds,
+                                 @RequestParam(name = "heartbeatGraceSeconds", required = false) Integer heartbeatGraceSeconds,
                                  @RequestParam(name = "checkIntervalSeconds", required = false) Integer checkIntervalSeconds,
                                  @RequestParam(name = "timeoutSeconds", required = false) Integer timeoutSeconds,
                                  RedirectAttributes redirectAttributes) {
@@ -738,7 +746,20 @@ public class AdminController {
                 }
             }
         }
+        if ((heartbeatIntervalSeconds != null && heartbeatIntervalSeconds < 1)
+                || (heartbeatGraceSeconds != null && heartbeatGraceSeconds < 0)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Heartbeat interval must be at least 1 second and grace cannot be negative.");
+            return "redirect:/admin/resources/edit/" + id;
+        }
         resourceService.findById(id).ifPresentOrElse(resource -> {
+            if (resourceType == ResourceType.DNS) {
+                resource.setDnsRecordType(blankToNull(dnsRecordType));
+                resource.setDnsExpectedValue(blankToNull(dnsExpectedValue));
+            }
+            if (resourceType == ResourceType.HEARTBEAT) {
+                resource.setHeartbeatIntervalSeconds(heartbeatIntervalSeconds);
+                resource.setHeartbeatGraceSeconds(heartbeatGraceSeconds);
+            }
             if (resourceType == ResourceType.HTTP) {
                 resource.setHttpMethod(blankToNull(httpMethod));
                 resource.setExpectedStatusCodes(blankToNull(expectedStatusCodes));
@@ -764,6 +785,19 @@ public class AdminController {
             redirectAttributes.addFlashAttribute("successMessage", "Resource updated: " + resource.getName());
         }, () -> redirectAttributes.addFlashAttribute("errorMessage", "Resource not found."));
         return "redirect:/admin/resources";
+    }
+
+    @PostMapping("/resources/heartbeat-token/{id}")
+    public String regenerateHeartbeatToken(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        resourceService.findById(id)
+                .filter(r -> r.getResourceType() == ResourceType.HEARTBEAT)
+                .ifPresentOrElse(resource -> {
+                    resource.setHeartbeatToken(tech.wenisch.kairos.service.HeartbeatService.newToken());
+                    resourceService.save(resource);
+                    redirectAttributes.addFlashAttribute("successMessage",
+                            "New heartbeat URL created. The previous URL no longer works.");
+                }, () -> redirectAttributes.addFlashAttribute("errorMessage", "Heartbeat resource not found."));
+        return "redirect:/admin/resources/edit/" + id;
     }
 
     @PostMapping("/resources/delete/{id}")

@@ -142,6 +142,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
             .requestMatchers("/login", "/error", "/css/**", "/js/**", "/img/**").permitAll()
             .requestMatchers("/embed/**").permitAll()
+            // Authenticated by the unguessable token in the path, so cron jobs need no session or API key.
+            .requestMatchers("/api/heartbeat/*").permitAll()
             .requestMatchers("/groups/**").permitAll()
             .requestMatchers("/", "/announcements", "/outages", "/resources/**", "/instant-check", "/actuator/prometheus", "/actuator/health", "/actuator/health/**", "/h2-console/**",
                 "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs", "/v3/api-docs/**", "/api")
@@ -240,7 +242,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new XorCsrfTokenRequestAttributeHandler())
-                .ignoringRequestMatchers("/h2-console/**", "/api/resources", "/api/resources/**",
+                .ignoringRequestMatchers("/h2-console/**", "/api/heartbeat/*", "/api/resources", "/api/resources/**",
                         "/api/announcements", "/api/announcements/**",
                         "/mcp/**", "/sse")
             )

@@ -18,6 +18,10 @@ public class ResourceDTO {
     private boolean recursive;
     private Integer checkIntervalSeconds;
     private Integer timeoutSeconds;
+    private String dnsRecordType;
+    private String dnsExpectedValue;
+    private Integer heartbeatIntervalSeconds;
+    private Integer heartbeatGraceSeconds;
     private String httpMethod;
     private String expectedStatusCodes;
     private String bodyKeyword;
