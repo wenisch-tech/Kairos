@@ -1,3 +1,9 @@
+import { isBoardMode, updateRecorderView, updateLedgerRow, updateStatusWord, initializeBoardInteractions, applyRangeToBoardViews, describeRange, shortRange } from './boardviews.js';
+
+const MIN_RANGE_MINUTES = 5;
+const MAX_RANGE_MINUTES = 90 * 24 * 60;
+const RANGE_HINT = 'Anything from 5 minutes to 90 days.';
+
 function readThemeCookie() {
     const pairs = document.cookie.split(';').map(function(entry) {
         return entry.trim();
@@ -205,7 +211,7 @@ function isElementViewable(element) {
 
 function initializeViewportAwareResourceState() {
     const resourceContainers = document.querySelectorAll(
-        '.resource-row[data-resource-id], .resource-detail[data-resource-id], [data-view="cards"] [data-resource-id]'
+        '.resource-row[data-resource-id], .resource-detail[data-resource-id], [data-view="cards"] [data-resource-id], .board-view [data-resource-id]'
     );
     if (resourceContainers.length === 0) {
         return;
@@ -282,7 +288,7 @@ function initializeViewModeSwitcher() {
             return button.getAttribute('data-view-mode');
         })
         .filter(function(mode) {
-            return mode === 'timeline' || mode === 'cards' || mode === 'groups';
+            return mode === 'timeline' || mode === 'cards' || isBoardMode(mode);
         });
     const hasTimelineMode = availableModes.indexOf('timeline') !== -1;
     const defaultMode = hasTimelineMode ? 'timeline' : (availableModes[0] || 'timeline');
@@ -344,7 +350,8 @@ function isGroupsViewActive() {
     if (!activeButton) {
         return false;
     }
-    return activeButton.getAttribute('data-view-mode') === 'groups';
+    const activeMode = activeButton.getAttribute('data-view-mode');
+    return activeMode === 'grouplog';
 }
 
 function initializeResourceCardLinks() {
@@ -441,6 +448,7 @@ document.addEventListener('DOMContentLoaded', function() {
     initializeSnapshotStatusFilters();
     syncGroupEmbedWidgetsToTheme();
     initializeGroupEmbedCopyButtons();
+    initializeBoardInteractions();
     initializeViewModeSwitcher();
     initializeResourceCardLinks();
     initializeViewportAwareResourceState();
@@ -798,7 +806,7 @@ function initializeGroupEmbedCopyButtons() {
 }
 
 function initResourceStatusStream() {
-    const hasLiveResourceView = document.querySelector('.resource-row[data-resource-id], .resource-detail[data-resource-id]');
+    const hasLiveResourceView = document.querySelector('.resource-row[data-resource-id], .resource-detail[data-resource-id], .board-view [data-resource-id]');
     if (!hasLiveResourceView) {
         return;
     }
@@ -806,7 +814,8 @@ function initResourceStatusStream() {
     const preferPollingOverSse = false;
 
     const rangeControls = document.querySelector('[data-role="timeline-range-controls"]');
-    const rangeButtons = rangeControls ? rangeControls.querySelectorAll('[data-timeline-hours]') : [];
+    const rangeButtons = rangeControls ? rangeControls.querySelectorAll('[data-timeline-hours], [data-timeline-minutes]') : [];
+    const rangePicker = document.querySelector('[data-role="range-picker"]');
     const rangeLabel = document.querySelector('[data-role="timeline-range-label"]');
     const rangeStartLabels = document.querySelectorAll('[data-role="timeline-range-start"]');
     const loadingIndicator = document.querySelector('[data-role="timeline-loading-indicator"]');
@@ -815,7 +824,7 @@ function initResourceStatusStream() {
     const pollIntervalMs = 10000;
     const progressiveRenderDelayMs = 15;
     let pollingStarted = false;
-    let currentTimelineHours = 24;
+    let currentRangeMinutes = 1440;
     let activeSnapshotRenderId = 0;
 
     markResourceContainersLoading();
@@ -830,7 +839,7 @@ function initResourceStatusStream() {
     }
 
     function markResourceContainersLoading() {
-        document.querySelectorAll('.resource-row[data-resource-id], .resource-detail[data-resource-id], [data-view="cards"] [data-resource-id]')
+        document.querySelectorAll('.resource-row[data-resource-id], .resource-detail[data-resource-id], [data-view="cards"] [data-resource-id], .board-view [data-resource-id]')
             .forEach(function(container) {
                 const shouldAnimateLoading = isContainerInViewport(container);
                 container.classList.toggle('resource-loading', shouldAnimateLoading);
@@ -893,24 +902,26 @@ function initResourceStatusStream() {
             });
     }
 
-    function formatRangeLabel(hours) {
-        switch (hours) {
-            case 168:
-                return 'Last 7 days';
-            case 720:
-                return 'Last 30 days';
-            default:
-                return 'Last 24 hours';
+    function buttonMinutes(button) {
+        const minutes = Number(button.getAttribute('data-timeline-minutes'));
+        if (Number.isFinite(minutes) && minutes > 0) {
+            return minutes;
         }
+        const hours = Number(button.getAttribute('data-timeline-hours'));
+        return Number.isFinite(hours) && hours > 0 ? hours * 60 : 1440;
     }
 
-    function applyRangeLabel(hours) {
+    function formatRangeLabel(minutes) {
+        return 'Last ' + describeRange(minutes);
+    }
+
+    function applyRangeLabel(minutes) {
         if (!rangeLabel) {
             return;
         }
-        rangeLabel.textContent = formatRangeLabel(hours);
+        rangeLabel.textContent = formatRangeLabel(minutes);
 
-        const startDateTime = calculateStartDateTime(hours);
+        const startDateTime = calculateStartDateTime(minutes / 60);
         const startLabel = formatDateTime(startDateTime);
         const endLabel = formatDateTime(new Date());
         
@@ -939,15 +950,30 @@ function initResourceStatusStream() {
         });
     }
 
-    function setSelectedRange(hours) {
-        currentTimelineHours = hours;
+    function setSelectedRange(minutes) {
+        currentRangeMinutes = minutes;
+        let matchedPreset = false;
         rangeButtons.forEach(function(button) {
-            const buttonHours = Number(button.getAttribute('data-timeline-hours'));
-            const isActive = buttonHours === hours;
+            if (button.hasAttribute('data-role')) { return; }
+            const isActive = buttonMinutes(button) === minutes;
+            matchedPreset = matchedPreset || isActive;
             button.classList.toggle('active', isActive);
             button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
         });
-        applyRangeLabel(hours);
+        if (rangePicker) {
+            const toggle = rangePicker.querySelector('[data-role="range-custom-toggle"]');
+            const toggleLabel = rangePicker.querySelector('[data-role="range-custom-label"]');
+            if (toggle) {
+                toggle.classList.toggle('active', !matchedPreset);
+                toggle.setAttribute('aria-pressed', matchedPreset ? 'false' : 'true');
+            }
+            if (toggleLabel) {
+                toggleLabel.textContent = matchedPreset ? 'Custom' : shortRange(minutes);
+            }
+            try { localStorage.setItem(rangePicker.getAttribute('data-range-storage-key') || 'range', String(minutes)); } catch {}
+        }
+        applyRangeLabel(minutes);
+        applyRangeToBoardViews(minutes);
     }
 
     function collectUniqueResourceIds() {
@@ -964,7 +990,7 @@ function initResourceStatusStream() {
 
     function buildSnapshotUrl() {
         const includeTimeline = !isGroupsViewActive();
-        return '/api/resources/status-updates?hours=' + encodeURIComponent(String(currentTimelineHours))
+        return '/api/resources/status-updates?minutes=' + encodeURIComponent(String(currentRangeMinutes))
             + '&includeTimeline=' + encodeURIComponent(String(includeTimeline));
     }
 
@@ -1068,12 +1094,17 @@ function initResourceStatusStream() {
 
     if (hasRangeSelector) {
         const preselected = Array.prototype.find.call(rangeButtons, function(button) {
-            return button.classList.contains('active');
+            return button.classList.contains('active') && !button.hasAttribute('data-role');
         });
-        const selectedHours = preselected
-            ? Number(preselected.getAttribute('data-timeline-hours'))
-            : 24;
-        setSelectedRange(selectedHours === 168 || selectedHours === 720 ? selectedHours : 24);
+        let initialMinutes = preselected ? buttonMinutes(preselected) : 1440;
+        if (rangePicker) {
+            let stored = null;
+            try { stored = Number(localStorage.getItem(rangePicker.getAttribute('data-range-storage-key') || 'range')); } catch {}
+            if (Number.isInteger(stored) && stored >= MIN_RANGE_MINUTES && stored <= MAX_RANGE_MINUTES) {
+                initialMinutes = stored;
+            }
+        }
+        setSelectedRange(initialMinutes);
     } else {
         // Initialize timeline labels with default 24h range if no range selector
         const startLabels = document.querySelectorAll('[data-role="timeline-range-start"]');
@@ -1094,23 +1125,83 @@ function initResourceStatusStream() {
         });
     }
 
+    function applyRange(minutes) {
+        if (minutes === currentRangeMinutes) {
+            return;
+        }
+        setSelectedRange(minutes);
+        fetchSnapshotWithOptionalLoading(true);
+    }
+
+    const customPanel = rangePicker ? rangePicker.querySelector('[data-role="range-custom-panel"]') : null;
+    const customToggle = rangePicker ? rangePicker.querySelector('[data-role="range-custom-toggle"]') : null;
+
+    function closeCustomPanel(returnFocus) {
+        if (!customPanel || customPanel.hidden) { return; }
+        customPanel.hidden = true;
+        customToggle.setAttribute('aria-expanded', 'false');
+        if (returnFocus) { customToggle.focus(); }
+    }
+
+    function openCustomPanel() {
+        const valueInput = customPanel.querySelector('[data-role="range-custom-value"]');
+        const unitSelect = customPanel.querySelector('[data-role="range-custom-unit"]');
+        // Start from the range that is showing now, in the largest unit that divides it evenly.
+        const unit = currentRangeMinutes % 1440 === 0 ? 1440 : (currentRangeMinutes % 60 === 0 ? 60 : 1);
+        valueInput.value = String(currentRangeMinutes / unit);
+        unitSelect.value = String(unit);
+        customPanel.querySelector('[data-role="range-custom-hint"]').textContent = RANGE_HINT;
+        customPanel.classList.remove('is-invalid');
+        customPanel.hidden = false;
+        customToggle.setAttribute('aria-expanded', 'true');
+        valueInput.focus();
+        valueInput.select();
+    }
+
     rangeButtons.forEach(function(button) {
+        if (button.hasAttribute('data-role')) { return; }
         button.addEventListener('click', function() {
-            const hours = Number(button.getAttribute('data-timeline-hours'));
-            if (hours !== 24 && hours !== 168 && hours !== 720) {
-                return;
-            }
-            if (hours === currentTimelineHours) {
-                return;
-            }
-            setSelectedRange(hours);
-            fetchSnapshotWithOptionalLoading(true);
+            closeCustomPanel(false);
+            applyRange(buttonMinutes(button));
         });
     });
 
+    if (customPanel && customToggle) {
+        customToggle.addEventListener('click', function() {
+            if (customPanel.hidden) { openCustomPanel(); } else { closeCustomPanel(true); }
+        });
+        customPanel.addEventListener('submit', function(event) {
+            event.preventDefault();
+            const valueInput = customPanel.querySelector('[data-role="range-custom-value"]');
+            const hint = customPanel.querySelector('[data-role="range-custom-hint"]');
+            const minutes = Math.round(Number(valueInput.value) * Number(customPanel.querySelector('[data-role="range-custom-unit"]').value));
+            if (!Number.isFinite(minutes) || minutes < MIN_RANGE_MINUTES || minutes > MAX_RANGE_MINUTES) {
+                customPanel.classList.add('is-invalid');
+                hint.textContent = minutes > MAX_RANGE_MINUTES
+                    ? 'That is longer than 90 days. Try a shorter range.'
+                    : 'The shortest range is 5 minutes.';
+                valueInput.focus();
+                return;
+            }
+            closeCustomPanel(true);
+            applyRange(minutes);
+        });
+        customPanel.querySelector('[data-role="range-custom-cancel"]').addEventListener('click', function() { closeCustomPanel(true); });
+        customPanel.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') { event.stopPropagation(); closeCustomPanel(true); }
+        });
+        customPanel.addEventListener('input', function() {
+            customPanel.classList.remove('is-invalid');
+            customPanel.querySelector('[data-role="range-custom-hint"]').textContent = RANGE_HINT;
+        });
+        document.addEventListener('click', function(event) {
+            if (!customPanel.hidden && !rangePicker.contains(event.target)) { closeCustomPanel(false); }
+        });
+    }
+
     window.addEventListener('kairos:viewmodechange', function(event) {
         const mode = event && event.detail ? event.detail.mode : null;
-        if (mode === 'groups') {
+        if (mode === 'grouplog') {
             fetchSnapshotWithOptionalLoading(false);
             return;
         }
@@ -1133,7 +1224,19 @@ function initResourceStatusStream() {
         if (!update) {
             return;
         }
-        updateResourceView(update);
+        if (currentRangeMinutes === 1440) {
+            updateResourceView(update);
+            return;
+        }
+        // Pushed updates carry the last 24 hours; refetch this resource for the range on screen.
+        const requestedRange = currentRangeMinutes;
+        fetch('/api/resources/' + encodeURIComponent(update.resourceId) + '/status-update?minutes=' + requestedRange
+                + '&includeTimeline=' + encodeURIComponent(String(!isGroupsViewActive())), { headers: { 'Accept': 'application/json' }, cache: 'no-store' })
+            .then(function(resp) { return resp.ok ? resp.json() : null; })
+            .then(function(ranged) {
+                if (requestedRange === currentRangeMinutes) { updateResourceView(ranged || update); }
+            })
+            .catch(function() { updateResourceView(update); });
     });
 
     eventSource.addEventListener('resource-checking', function(event) {
@@ -1294,6 +1397,10 @@ function applyResourceStatusFilter() {
         ungroupedCardsGrid.hidden = !visibleCards;
     }
 
+    document.querySelectorAll('.board-view .bv-group[data-group-id]').forEach(function(section) {
+        section.hidden = section.querySelector('[data-resource-id]:not([hidden])') === null;
+    });
+
     document.querySelectorAll('#groupedResourceAccordion .ui-accordion-item[data-group-id]').forEach(function(groupItem) {
         const groupId = groupItem.getAttribute('data-group-id');
         groupItem.hidden = !visibleRowGroupIds.has(groupId);
@@ -1416,7 +1523,10 @@ function applyResourceUpdateToContainer(container, update) {
     updateCardStatus(container, normalizedStatus);
     if (!isGroupsViewActive()) {
         updateTimeline(container, update.timelineBlocks);
+        updateRecorderView(container, update.timelineBlocks);
     }
+    updateLedgerRow(container, normalizedStatus, update.timelineBlocks);
+    updateStatusWord(container, normalizedStatus);
     updateUptime(container, update.uptimePercentage);
     if (normalizedStatus === 'unknown') {
         container.querySelectorAll('.resource-uptime').forEach(function(el) { el.textContent = 'No data'; });
@@ -2087,11 +2197,18 @@ function refreshAllGroupCounters() {
     const uniqueGroupIds = new Set();
     const countsByGroup = new Map();
 
-    document.querySelectorAll('.resource-row[data-group-id]').forEach(function(row) {
+    const countedResources = new Set();
+    document.querySelectorAll('[data-resource-id][data-group-id]').forEach(function(row) {
         const groupId = row.getAttribute('data-group-id');
         if (!groupId) {
             return;
         }
+        // The same resource is rendered once per view; count it once per group.
+        const key = groupId + ':' + row.getAttribute('data-resource-id');
+        if (countedResources.has(key)) {
+            return;
+        }
+        countedResources.add(key);
 
         if (!countsByGroup.has(groupId)) {
             countsByGroup.set(groupId, {

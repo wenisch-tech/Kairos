@@ -52,22 +52,47 @@
             </div>
         </div>
         <div class="board-controls">
-            <div class="ui-btn-group ui-btn-group-sm timeline-range-group range-group" role="group" aria-label="Timeline range"
-                 data-role="timeline-range-controls">
-                <button type="button" class="ui-btn ui-btn-outline-info active" data-timeline-hours="24" aria-pressed="true">24h</button>
-                <button type="button" class="ui-btn ui-btn-outline-info" data-timeline-hours="168" aria-pressed="false">7d</button>
-                <button type="button" class="ui-btn ui-btn-outline-info" data-timeline-hours="720" aria-pressed="false">30d</button>
+            <div class="range-picker" data-role="range-picker" data-range-storage-key="range.dashboard">
+                <div class="ui-btn-group ui-btn-group-sm timeline-range-group range-group" role="group" aria-label="Time range"
+                     data-role="timeline-range-controls">
+                    <button type="button" class="ui-btn ui-btn-outline-info" data-timeline-minutes="5" aria-pressed="false">5m</button>
+                    <button type="button" class="ui-btn ui-btn-outline-info" data-timeline-minutes="30" aria-pressed="false">30m</button>
+                    <button type="button" class="ui-btn ui-btn-outline-info" data-timeline-minutes="60" aria-pressed="false">1h</button>
+                    <button type="button" class="ui-btn ui-btn-outline-info active" data-timeline-minutes="1440" aria-pressed="true">24h</button>
+                    <button type="button" class="ui-btn ui-btn-outline-info" data-timeline-minutes="10080" aria-pressed="false">7d</button>
+                    <button type="button" class="ui-btn ui-btn-outline-info" data-timeline-minutes="43200" aria-pressed="false">30d</button>
+                    <button type="button" class="ui-btn ui-btn-outline-info range-custom-toggle" data-role="range-custom-toggle"
+                            aria-expanded="false" aria-controls="range-custom-panel" aria-pressed="false">
+                        <i data-icon="sliders-horizontal" aria-hidden="true"></i><span data-role="range-custom-label">Custom</span>
+                    </button>
+                </div>
+                <form class="range-custom-panel" id="range-custom-panel" data-role="range-custom-panel" hidden novalidate
+                      role="group" aria-labelledby="range-custom-title">
+                    <p class="range-custom-title" id="range-custom-title">Show the last</p>
+                    <div class="range-custom-fields">
+                        <label class="sr-only" for="range-custom-value">Amount</label>
+                        <input id="range-custom-value" class="ui-form-control" type="number" inputmode="numeric" min="1" step="1" value="3"
+                               data-role="range-custom-value" autocomplete="off">
+                        <label class="sr-only" for="range-custom-unit">Unit</label>
+                        <select id="range-custom-unit" class="ui-form-select" data-role="range-custom-unit">
+                            <option value="1">minutes</option>
+                            <option value="60" selected>hours</option>
+                            <option value="1440">days</option>
+                        </select>
+                    </div>
+                    <p class="range-custom-hint" data-role="range-custom-hint" aria-live="polite">Anything from 5 minutes to 90 days.</p>
+                    <div class="range-custom-actions">
+                        <button type="button" class="ui-btn ui-btn-sm" data-role="range-custom-cancel">Cancel</button>
+                        <button type="submit" class="ui-btn ui-btn-sm ui-btn-primary">Apply</button>
+                    </div>
+                </form>
             </div>
             <div class="ui-btn-group ui-btn-group-sm view-mode-group" role="group" aria-label="View mode" data-role="view-mode-switcher" data-view-mode-storage-key="viewMode.dashboard"
                  th:attr="data-initial-view-mode=${initialDashboardViewMode}">
-                <button type="button" class="ui-btn ui-btn-outline-secondary view-mode-btn active" data-view-mode="timeline" aria-pressed="true" title="Timeline: a status strip for every resource">
-                    <i data-icon="chart-no-axes-column" aria-hidden="true"></i><span>Timeline</span>
-                </button>
-                <button type="button" class="ui-btn ui-btn-outline-secondary view-mode-btn" data-view-mode="cards" aria-pressed="false" title="Cards: one tile per resource">
-                    <i data-icon="layout-grid" aria-hidden="true"></i><span>Cards</span>
-                </button>
-                <button type="button" class="ui-btn ui-btn-outline-secondary view-mode-btn" data-view-mode="groups" aria-pressed="false" title="Groups: one line per group, fastest to load">
-                    <i data-icon="network" aria-hidden="true"></i><span>Groups</span>
+                <button type="button" class="ui-btn ui-btn-outline-secondary view-mode-btn" th:each="v : ${dashboardViews}"
+                        th:classappend="${v.id == initialDashboardViewMode} ? 'active'"
+                        th:attr="data-view-mode=${v.id},aria-pressed=${v.id == initialDashboardViewMode},title=${v.label + ': ' + v.description}">
+                    <i th:attr="data-icon=${v.icon}" aria-hidden="true"></i><span th:text="${v.label}">View</span>
                 </button>
             </div>
             <button type="button" class="ui-btn ui-btn-sm ui-btn-primary" th:if="${allowResourceSubmit}"
@@ -126,8 +151,8 @@
         </a>
     </div>
 
-    <h2 class="cards-group-heading" data-view="timeline" th:if="${#lists.size(groupedResources) > 0 and #lists.size(ungroupedResources) > 0}"><i data-icon="grid-2x2" aria-hidden="true"></i>Ungrouped</h2>
-    <div class="ui-card resource-panel mb-6" th:unless="${#lists.size(ungroupedResources) == 0}" data-view="timeline">
+    <h2 class="cards-group-heading" data-view="timeline" th:if="${viewIds.contains('timeline') and #lists.size(groupedResources) > 0 and #lists.size(ungroupedResources) > 0}"><i data-icon="grid-2x2" aria-hidden="true"></i>Ungrouped</h2>
+    <div class="ui-card resource-panel mb-6" th:if="${viewIds.contains('timeline')}" th:unless="${#lists.size(ungroupedResources) == 0}" data-view="timeline">
         <div class="ui-card-body p-0">
             <div th:each="resource : ${ungroupedResources}" class="resource-row p-4"
                  th:attr="data-resource-id=${resource.id},data-group-id='ungrouped'">
@@ -177,8 +202,8 @@
         </div>
     </div>
 
-    <h2 class="cards-group-heading" data-view="cards" th:if="${#lists.size(groupedResources) > 0 and #lists.size(ungroupedResources) > 0}" style="display:none;"><i data-icon="grid-2x2" aria-hidden="true"></i>Ungrouped</h2>
-    <div class="ui-grid resource-cards-grid resource-cards-grid-ungrouped mb-6 gap-6" th:unless="${#lists.size(ungroupedResources) == 0}" data-view="cards" style="display: none;">
+    <h2 class="cards-group-heading" data-view="cards" th:if="${viewIds.contains('cards') and #lists.size(groupedResources) > 0 and #lists.size(ungroupedResources) > 0}" style="display:none;"><i data-icon="grid-2x2" aria-hidden="true"></i>Ungrouped</h2>
+    <div class="ui-grid resource-cards-grid resource-cards-grid-ungrouped mb-6 gap-6" th:if="${viewIds.contains('cards')}" th:unless="${#lists.size(ungroupedResources) == 0}" data-view="cards" style="display: none;">
         <div th:each="resource : ${ungroupedResources}" class="sm:col-span-6 lg:col-span-4 xl:col-span-3"
              th:attr="data-resource-id=${resource.id},data-group-id='ungrouped'">
               <div class="ui-card resource-card h-full border-0 shadow-sm status-unknown"
@@ -213,7 +238,7 @@
         </div>
     </div>
 
-    <div class="ui-accordion grouped-resource-accordion" id="groupedResourceAccordion" th:unless="${#lists.size(groupedResources) == 0}" data-view="timeline">
+    <div class="ui-accordion grouped-resource-accordion" id="groupedResourceAccordion" th:if="${viewIds.contains('timeline')}" th:unless="${#lists.size(groupedResources) == 0}" data-view="timeline">
         <div class="ui-accordion-item mb-4" th:each="groupShell : ${groupedResources}"
              th:attr="data-group-id=${groupShell.group.id}">
             <h2 class="ui-accordion-header" th:id="'group-heading-' + ${groupShell.group.id}">
@@ -290,7 +315,7 @@
         </div>
     </div>
 
-    <div th:unless="${#lists.size(groupedResources) == 0}" data-view="cards" style="display: none;">
+    <div th:if="${viewIds.contains('cards')}" th:unless="${#lists.size(groupedResources) == 0}" data-view="cards" style="display: none;">
         <div th:each="groupShell : ${groupedResources}" class="mb-6 resource-cards-group" th:attr="data-group-id=${groupShell.group.id}">
             <h2 class="cards-group-heading"><i data-icon="network" aria-hidden="true"></i><a th:href="@{/groups/{id}(id=${groupShell.group.id})}" class="group-open-link no-underline" th:text="${groupShell.group.name}">Group Name</a><i class="text-muted" data-icon="arrow-up-right" aria-hidden="true"></i></h2>
             <div class="ui-grid resource-cards-grid resource-cards-grid-grouped gap-4">
@@ -330,44 +355,17 @@
         </div>
     </div>
 
-    <div id="groupedResourceHeaderList" class="group-header-only-list" data-view="groups" style="display: none;">
-        <div class="group-header-only-item" th:unless="${#lists.size(ungroupedResources) == 0}" data-group-id="ungrouped">
-            <div class="group-header-only-button">
-                <span class="group-header-content">
-                    <span class="font-semibold me-4">
-                        <span class="status-dot me-2 status-unknown" data-group-indicator="true" data-group-id="ungrouped" aria-hidden="true" title="Ungrouped status indicator"></span>
-                        <i class="me-2" data-icon="grid-2x2" aria-hidden="true"></i>
-                        Ungrouped
-                    </span>
-                    <span class="group-status-summary ms-auto">
-                        <span class="count-chip count-up" title="Up"><i data-icon="circle-check" aria-hidden="true"></i><span class="sr-only">Up: </span><b data-group-counter="available" data-group-id="ungrouped">0</b></span>
-                        <span class="count-chip count-down" title="Down"><i data-icon="octagon-alert" aria-hidden="true"></i><span class="sr-only">Down: </span><b data-group-counter="not-available" data-group-id="ungrouped">0</b></span>
-                        <span class="count-chip count-unknown" title="Unknown"><i data-icon="circle-help" aria-hidden="true"></i><span class="sr-only">Unknown: </span><b data-group-counter="unknown" data-group-id="ungrouped">0</b></span>
-                    </span>
-                </span>
-            </div>
-        </div>
-        <div class="group-header-only-item" th:each="groupShell : ${groupedResources}" th:attr="data-group-id=${groupShell.group.id}">
-            <div class="group-header-only-button">
-                <span class="group-header-content">
-                    <span class="font-semibold me-4">
-                        <span class="status-dot me-2 status-unknown" th:attr="data-group-indicator='true',data-group-id=${groupShell.group.id}" aria-hidden="true" title="Group status indicator"></span>
-                        <i class="me-2" data-icon="network" aria-hidden="true"></i>
-                        <a th:href="@{/groups/{id}(id=${groupShell.group.id})}" class="group-open-link no-underline">
-                            <span th:text="${groupShell.group.name}">Group Name</span>
-                        </a>
-                        <a th:href="@{/groups/{id}(id=${groupShell.group.id})}" class="group-open-link no-underline ms-1" aria-label="Open group dashboard">
-                            <i class="" data-icon="arrow-up-right" aria-hidden="true"></i>
-                        </a>
-                    </span>
-                    <span class="group-status-summary ms-auto">
-                        <span class="count-chip count-up" title="Up"><i data-icon="circle-check" aria-hidden="true"></i><span class="sr-only">Up: </span><b th:attr="data-group-counter='available',data-group-id=${groupShell.group.id}">0</b></span>
-                        <span class="count-chip count-down" title="Down"><i data-icon="octagon-alert" aria-hidden="true"></i><span class="sr-only">Down: </span><b th:attr="data-group-counter='not-available',data-group-id=${groupShell.group.id}">0</b></span>
-                        <span class="count-chip count-unknown" title="Unknown"><i data-icon="circle-help" aria-hidden="true"></i><span class="sr-only">Unknown: </span><b th:attr="data-group-counter='unknown',data-group-id=${groupShell.group.id}">0</b></span>
-                    </span>
-                </span>
-            </div>
-        </div>
+    <div class="board-view" data-view="recorder" style="display: none;" th:if="${viewIds.contains('recorder')}">
+        <th:block th:if="${!#lists.isEmpty(ungroupedResources)}"><th:block th:replace="~{fragments/board-views :: recorderGroup('Ungrouped', 'ungrouped', null, ${ungroupedResources})}"></th:block></th:block>
+        <th:block th:each="groupShell : ${groupedResources}"><th:block th:replace="~{fragments/board-views :: recorderGroup(${groupShell.group.name}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.resources})}"></th:block></th:block>
+    </div>
+    <div class="board-view" data-view="ledger" style="display: none;" th:if="${viewIds.contains('ledger')}">
+        <th:block th:if="${!#lists.isEmpty(ungroupedResources)}"><th:block th:replace="~{fragments/board-views :: ledgerGroup('Ungrouped', 'ungrouped', null, ${ungroupedResources})}"></th:block></th:block>
+        <th:block th:each="groupShell : ${groupedResources}"><th:block th:replace="~{fragments/board-views :: ledgerGroup(${groupShell.group.name}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.resources})}"></th:block></th:block>
+    </div>
+    <div class="board-view" data-view="grouplog" style="display: none;" th:if="${viewIds.contains('grouplog')}">
+        <th:block th:if="${!#lists.isEmpty(ungroupedResources)}"><th:block th:replace="~{fragments/board-views :: logGroup('Ungrouped', 'ungrouped', null, ${ungroupedResources})}"></th:block></th:block>
+        <th:block th:each="groupShell : ${groupedResources}"><th:block th:replace="~{fragments/board-views :: logGroup(${groupShell.group.name}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.resources})}"></th:block></th:block>
     </div>
 
 <details class="instant-check-disclosure" th:if="${instantCheckEnabled}"><summary><i data-icon="zap" aria-hidden="true"></i> Run an instant check <span class="text-muted">Check a URL or image on demand</span><i data-icon="chevron-down" aria-hidden="true"></i></summary>

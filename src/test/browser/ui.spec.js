@@ -60,8 +60,8 @@ test('public navigation, filters, views, ranges, and persistent theme', async ({
   await expect(page.locator('.resource-card:visible')).toHaveCount(1);
   await page.getByRole('textbox', { name:'Filter resources by name' }).press('Escape');
   await expect(page.locator('.resource-card:visible')).toHaveCount(3);
-  await page.getByRole('button', { name:'Groups', exact:true }).click();
-  await expect(page.locator('.group-header-only-list')).toBeVisible();
+  await page.getByRole('button', { name:'Group', exact:true }).click();
+  await expect(page.locator('[data-view="grouplog"] .bv-group').first()).toBeVisible();
   await page.getByRole('button', { name:'Timeline', exact:true }).click();
   await page.getByRole('button', { name:'7d', exact:true }).click();
   await expect(page.getByRole('button', { name:'7d', exact:true })).toHaveAttribute('aria-pressed','true');
@@ -198,6 +198,65 @@ test('resources page: filter, drag between groups, bulk actions and group dialog
   await dialog.getByRole('button', { name:'Save groups' }).click();
   await expect(page.locator('.ui-alert-success')).toContainText('Resource updated');
   expect((await names('Core infrastructure')).some(n => n.startsWith('Documentation'))).toBe(true);
+});
+
+test('recorder, ledger and group log views render and the admin can configure them', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await navigate(page, '/');
+  await page.getByRole('button', { name:'Recorder', exact:true }).click();
+  await expect(page.locator('[data-view="recorder"]')).toBeVisible();
+  await expect(page.locator('[data-view="timeline"]').first()).toBeHidden();
+  await expect(page.locator('[data-view="recorder"] [data-role="recorder-chart"]').first()).toBeVisible();
+  await expect(page.locator('body')).toHaveAttribute('data-view-mode', 'recorder');
+  await page.getByRole('button', { name:'Ledger', exact:true }).click();
+  await expect(page.locator('[data-view="ledger"] [data-role="ledger-state"]').first()).toBeVisible();
+  await page.getByRole('button', { name:'Group', exact:true }).click();
+  await expect(page.locator('[data-view="grouplog"] .bv-group').first()).toBeVisible();
+  await page.getByRole('textbox', { name:'Filter resources by name' }).fill('Documentation');
+  await expect(page.locator('[data-view="grouplog"] .ev-state:visible')).toHaveCount(1);
+  expect(errors).toEqual([]);
+
+  await login(page);
+  await navigate(page, '/admin/settings');
+  const fieldset = page.locator('[data-role="view-settings"]');
+  await expect(fieldset).toBeVisible();
+  await expect(fieldset.locator('input[name="dashboardEnabledViews"]')).toHaveCount(5);
+  await expect(page.locator('#dashboardDefaultView')).toBeVisible();
+});
+
+test('the time range applies to every view and accepts a custom amount', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const requested = [];
+  page.on('request', request => { if (request.url().includes('/api/resources/status-updates')) requested.push(request.url()); });
+  await navigate(page, '/');
+  const note = page.locator('[data-role="timeline-range-label"]');
+  for (const view of ['Timeline', 'Recorder', 'Ledger', 'Cards', 'Group']) {
+    await page.getByRole('button', { name:view, exact:true }).click();
+    await expect(page.getByRole('button', { name:'7d', exact:true })).toBeVisible();
+    await page.getByRole('button', { name:'7d', exact:true }).click();
+    await expect(note).toHaveText('Last 7 days');
+  }
+  await page.getByRole('button', { name:'30m', exact:true }).click();
+  await expect(note).toHaveText('Last 30 minutes');
+  await expect.poll(() => requested.some(url => url.includes('minutes=30'))).toBe(true);
+
+  await page.getByRole('button', { name:'Custom' }).click();
+  await page.locator('#range-custom-value').fill('2');
+  await page.locator('#range-custom-unit').selectOption('1');
+  await page.getByRole('button', { name:'Apply', exact:true }).click();
+  await expect(page.locator('[data-role="range-custom-hint"]')).toHaveText('The shortest range is 5 minutes.');
+  await expect(note).toHaveText('Last 30 minutes');
+  await page.locator('#range-custom-value').fill('3');
+  await page.locator('#range-custom-unit').selectOption('60');
+  await page.getByRole('button', { name:'Apply', exact:true }).click();
+  await expect(note).toHaveText('Last 3 hours');
+  await expect(page.locator('[data-role="range-custom-label"]')).toHaveText('3h');
+  await expect.poll(() => requested.some(url => url.includes('minutes=180'))).toBe(true);
+  await page.reload();
+  await expect(note).toHaveText('Last 3 hours');
+  expect(errors).toEqual([]);
 });
 
 test('every admin page renders without browser errors', async ({ page }) => {

@@ -44,6 +44,8 @@ import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.entity.ResourceTypeConfig;
 import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
 import tech.wenisch.kairos.service.CertificateInspectionService;
+import tech.wenisch.kairos.service.DashboardBoardService;
+import tech.wenisch.kairos.service.DashboardViewService;
 import tech.wenisch.kairos.service.FaviconService;
 import tech.wenisch.kairos.service.AnnouncementService;
 import tech.wenisch.kairos.service.AvailabilityFormattingService;
@@ -62,6 +64,8 @@ public class HomeController {
 
     private static final Pattern HEX_COLOR_PATTERN = Pattern.compile("^#?([0-9a-fA-F]{6}|[0-9a-fA-F]{3})$");
 
+    private final DashboardViewService dashboardViewService;
+    private final DashboardBoardService dashboardBoardService;
     private final ResourceService resourceService;
     private final CheckExecutorService checkExecutorService;
     private final AnnouncementService announcementService;
@@ -126,7 +130,26 @@ public class HomeController {
             .findFirst()
             .orElse(10);
         int availabilityPercentageScale = availabilityFormattingService.getConfiguredDecimalPlaces();
-        String initialDashboardViewMode = groupedResources.size() >= dashboardAutoGroupThreshold ? "groups" : "timeline";
+        String autoDashboardView = groupedResources.size() >= dashboardAutoGroupThreshold ? "grouplog" : "timeline";
+        boolean admin = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        DashboardViewService.Resolved dashboardViews = dashboardViewService.resolve(admin, autoDashboardView);
+        String initialDashboardViewMode = dashboardViews.defaultView();
+        java.util.Set<String> viewIds = new java.util.LinkedHashSet<>();
+        dashboardViews.available().forEach(view -> viewIds.add(view.id()));
+        model.addAttribute("dashboardViews", dashboardViews.available());
+        model.addAttribute("viewIds", viewIds);
+        if (viewIds.contains("ledger") || viewIds.contains("grouplog")) {
+            Map<String, List<MonitoredResource>> byGroupKey = new LinkedHashMap<>();
+            if (!ungroupedResources.isEmpty()) {
+                byGroupKey.put("ungrouped", ungroupedResources);
+            }
+            groupedResources.forEach(shell -> byGroupKey.put(String.valueOf(shell.getGroup().getId()), shell.getResources()));
+            DashboardBoardService.Board board = dashboardBoardService.build(resources, byGroupKey,
+                    availabilityFormattingService.getConfiguredDecimalPlaces());
+            model.addAttribute("boardFacts", board.facts());
+            model.addAttribute("boardEvents", board.eventsByGroup());
+        }
 
         model.addAttribute("totalResourceCount", resources.size());
         model.addAttribute("ungroupedResources", ungroupedResources);

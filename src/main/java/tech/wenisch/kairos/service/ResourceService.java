@@ -229,23 +229,33 @@ public class ResourceService {
      * were called independently.
      */
     public TimelineData getTimelineData(MonitoredResource resource, int hours) {
-        int safeHours = Math.max(hours, 1);
-        LocalDateTime start = applicationTimeService.now().minusHours(safeHours);
+        return getTimelineDataForMinutes(resource, Math.max(hours, 1) * 60L);
+    }
+
+    /** Same as {@link #getTimelineData} for an arbitrary window; blocks are at least one minute wide. */
+    public TimelineData getTimelineDataForMinutes(MonitoredResource resource, long minutes) {
+        long safeMinutes = Math.max(minutes, 1);
+        LocalDateTime start = applicationTimeService.now().minusMinutes(safeMinutes);
         List<CheckResult> results = checkResultRepository
                 .findByResourceAndCheckedAtAfterOrderByCheckedAtAsc(resource, start);
         return new TimelineData(
-                buildTimelineBlocks(results, start, safeHours),
+                buildTimelineBlocksForMinutes(results, start, safeMinutes),
                 computeUptimePercentage(results));
     }
 
     private List<TimelineBlockDTO> buildTimelineBlocks(List<CheckResult> results, LocalDateTime start, int safeHours) {
-        long totalMinutes = (long) safeHours * 60;
-        long bucketMinutes = Math.max(totalMinutes / TIMELINE_BUCKETS, 1);
+        return buildTimelineBlocksForMinutes(results, start, (long) safeHours * 60);
+    }
 
-        List<TimelineBlockDTO> blocks = new ArrayList<>(TIMELINE_BUCKETS);
-        for (int i = 0; i < TIMELINE_BUCKETS; i++) {
-            LocalDateTime bucketStart = start.plusMinutes(i * bucketMinutes);
-            LocalDateTime bucketEnd = bucketStart.plusMinutes(bucketMinutes);
+    private List<TimelineBlockDTO> buildTimelineBlocksForMinutes(List<CheckResult> results, LocalDateTime start, long totalMinutes) {
+        // Short windows get fewer, one-minute blocks instead of many empty sub-minute ones.
+        int bucketCount = (int) Math.min(TIMELINE_BUCKETS, Math.max(totalMinutes, 1));
+        long totalSeconds = totalMinutes * 60;
+
+        List<TimelineBlockDTO> blocks = new ArrayList<>(bucketCount);
+        for (int i = 0; i < bucketCount; i++) {
+            LocalDateTime bucketStart = start.plusSeconds(totalSeconds * i / bucketCount);
+            LocalDateTime bucketEnd = start.plusSeconds(totalSeconds * (i + 1) / bucketCount);
 
             CheckResult lastInBucket = null;
             for (CheckResult r : results) {

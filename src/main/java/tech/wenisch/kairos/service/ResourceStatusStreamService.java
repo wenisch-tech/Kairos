@@ -75,6 +75,23 @@ public class ResourceStatusStreamService {
             });
     }
 
+    public List<ResourceStatusUpdateDTO> getSnapshotForMinutes(long minutes, boolean includeTimeline) {
+        Map<Long, String> outageMap = outageService.findAllActiveSinceByResourceId();
+        return resourceService.findAllActive().stream()
+            .map(resource -> buildUpdateForMinutes(resource, minutes, outageMap.get(resource.getId()), includeTimeline))
+            .toList();
+    }
+
+    public Optional<ResourceStatusUpdateDTO> getSnapshotForResourceMinutes(Long resourceId, long minutes, boolean includeTimeline) {
+        return resourceService.findById(resourceId)
+            .map(resource -> {
+                String activeOutageSince = outageService.findActiveOutage(resource)
+                    .map(o -> applicationTimeService.formatIsoUtc(o.getStartDate()))
+                    .orElse(null);
+                return buildUpdateForMinutes(resource, minutes, activeOutageSince, includeTimeline);
+            });
+    }
+
     public Optional<ResourceStatusUpdateDTO> getSnapshotForResource(Long resourceId, int hours, boolean includeTimeline) {
         return resourceService.findById(resourceId)
             .map(resource -> {
@@ -116,6 +133,10 @@ public class ResourceStatusStreamService {
     }
 
     private ResourceStatusUpdateDTO buildUpdate(MonitoredResource resource, int hours, String activeOutageSince, boolean includeTimeline) {
+        return buildUpdateForMinutes(resource, hours * 60L, activeOutageSince, includeTimeline);
+    }
+
+    private ResourceStatusUpdateDTO buildUpdateForMinutes(MonitoredResource resource, long minutes, String activeOutageSince, boolean includeTimeline) {
         if (!includeTimeline) {
             return new ResourceStatusUpdateDTO(
                 resource.getId(),
@@ -126,7 +147,7 @@ public class ResourceStatusStreamService {
             );
         }
 
-        ResourceService.TimelineData timelineData = resourceService.getTimelineData(resource, hours);
+        ResourceService.TimelineData timelineData = resourceService.getTimelineDataForMinutes(resource, minutes);
         return new ResourceStatusUpdateDTO(
             resource.getId(),
             resourceService.getCurrentStatus(resource),

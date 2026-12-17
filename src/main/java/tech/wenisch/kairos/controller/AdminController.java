@@ -62,6 +62,7 @@ import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
 import tech.wenisch.kairos.service.AnnouncementService;
 import tech.wenisch.kairos.service.ApiKeyService;
 import tech.wenisch.kairos.service.AvailabilityFormattingService;
+import tech.wenisch.kairos.service.DashboardViewService;
 import tech.wenisch.kairos.service.TrustedCertificateService;
 import tech.wenisch.kairos.service.ApplicationTimeService;
 import tech.wenisch.kairos.service.ApplicationVersionService;
@@ -288,6 +289,12 @@ public class AdminController {
         model.addAttribute("outageRetentionDays", outageRetentionDays);
         model.addAttribute("deleteOutagesOnResourceDelete", deleteOutagesOnResourceDelete);
         model.addAttribute("dashboardAutoGroupThreshold", dashboardAutoGroupThreshold);
+        ResourceTypeConfig viewConfig = configs.stream().findFirst().orElseGet(() -> ResourceTypeConfig.builder().build());
+        List<String> enabledViewIds = DashboardViewService.parseEnabled(viewConfig.getDashboardEnabledViews());
+        model.addAttribute("dashboardViewOptions", DashboardViewService.ALL_VIEWS);
+        model.addAttribute("dashboardEnabledViewIds", enabledViewIds);
+        model.addAttribute("dashboardDefaultView",
+            DashboardViewService.normalizeDefault(viewConfig.getDashboardDefaultView(), enabledViewIds));
         model.addAttribute("availabilityPercentageDecimalPlaces", availabilityPercentageDecimalPlaces);
         ResourceTypeConfig faviconConfig = configs.stream().findFirst().orElseGet(() -> ResourceTypeConfig.builder().build());
         model.addAttribute("faviconEnabled", faviconConfig.isFaviconEnabled());
@@ -317,12 +324,27 @@ public class AdminController {
                                @RequestParam(defaultValue = "31") int outageRetentionDays,
                                @RequestParam(defaultValue = "false") boolean deleteOutagesOnResourceDelete,
                                @RequestParam(defaultValue = "10") int dashboardAutoGroupThreshold,
+                               @RequestParam(defaultValue = "auto") String dashboardDefaultView,
+                               @RequestParam(required = false) List<String> dashboardEnabledViews,
                                @RequestParam(defaultValue = "2") int availabilityPercentageDecimalPlaces,
                                @RequestParam(defaultValue = "") String timeZone,
                                @RequestParam(defaultValue = "false") boolean faviconEnabled,
                                @RequestParam(defaultValue = "60") int faviconRefreshIntervalMinutes,
                                @RequestParam(defaultValue = "false") boolean faviconFollowUrlVisibility,
                                RedirectAttributes redirectAttributes) {
+        List<String> enabledViews = DashboardViewService.parseEnabledSelection(dashboardEnabledViews);
+        if (enabledViews.isEmpty()) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                "Select at least one landing-page view. Nothing was saved.");
+            return "redirect:/admin/settings";
+        }
+        String normalizedDefaultView = dashboardDefaultView == null ? DashboardViewService.AUTO
+            : dashboardDefaultView.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!DashboardViewService.AUTO.equals(normalizedDefaultView) && !enabledViews.contains(normalizedDefaultView)) {
+            redirectAttributes.addFlashAttribute("errorMessage",
+                "The default landing-page view must be one of the enabled views (or Automatic). Nothing was saved.");
+            return "redirect:/admin/settings";
+        }
         int sanitizedRetentionIntervalMinutes = Math.max(1, checkHistoryRetentionIntervalMinutes);
         int sanitizedRetentionDays = Math.max(1, checkHistoryRetentionDays);
         int sanitizedOutageRetentionIntervalHours = Math.max(1, outageRetentionIntervalHours);
@@ -353,6 +375,8 @@ public class AdminController {
             config.setOutageRetentionDays(sanitizedOutageRetentionDays);
             config.setDeleteOutagesOnResourceDelete(deleteOutagesOnResourceDelete);
             config.setDashboardAutoGroupThreshold(sanitizedDashboardAutoGroupThreshold);
+            config.setDashboardDefaultView(normalizedDefaultView);
+            config.setDashboardEnabledViews(String.join(",", enabledViews));
             config.setAvailabilityPercentageDecimalPlaces(sanitizedAvailabilityPercentageDecimalPlaces);
             config.setTimeZone(normalizedTimeZone);
             config.setFaviconEnabled(faviconEnabled);

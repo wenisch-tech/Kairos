@@ -78,6 +78,16 @@ public class ResourceTypeConfig {
     @Builder.Default
     private int dashboardAutoGroupThreshold = 10;
 
+    /** Landing-page view shown first: "auto" (timeline, or groups for many groups) or a view id. */
+    @Builder.Default
+    @Column(length = 32)
+    private String dashboardDefaultView = "auto";
+
+    /** Comma-separated ids of the landing-page views offered to non-admin visitors. */
+    @Builder.Default
+    @Column(length = 255)
+    private String dashboardEnabledViews = "timeline,recorder,ledger,cards,grouplog";
+
     @Builder.Default
     private int availabilityPercentageDecimalPlaces = 2;
 

@@ -65,15 +65,37 @@
                             <div class="ui-form-text">When enabled, full resource URLs are shown. When disabled, only the resource name is displayed.</div>
                         </div>
                         <div class="mb-4">
-                            <label for="dashboardAutoGroupThreshold" class="ui-form-label">Auto-switch to Groups mode at group count</label>
+                            <label for="dashboardAutoGroupThreshold" class="ui-form-label">Auto-switch to Group view at group count</label>
                             <input type="number"
                                    min="1"
                                    class="ui-form-control"
                                    id="dashboardAutoGroupThreshold"
                                    name="dashboardAutoGroupThreshold"
                                    th:value="${dashboardAutoGroupThreshold}">
-                            <div class="ui-form-text">Default: 10. If the dashboard has at least this many groups, the initial landing-page view defaults to Groups mode. Users can still switch modes and their preference is remembered.</div>
+                            <div class="ui-form-text">Default: 10. If the dashboard has at least this many groups, the initial landing-page view defaults to the Group view. Users can still switch modes and their preference is remembered.</div>
                         </div>
+                        <fieldset class="mb-4 view-settings" data-role="view-settings">
+                            <legend class="ui-form-label">Landing-page views</legend>
+                            <div class="ui-form-text mb-2">Choose which views the status page offers to visitors and signed-in non-admin users. Admins always see every view, so you can preview the others.</div>
+                            <div class="view-settings-grid">
+                                <label class="view-option" th:each="view : ${dashboardViewOptions}">
+                                    <input class="ui-form-check-input" type="checkbox" name="dashboardEnabledViews"
+                                           th:value="${view.id}" th:checked="${#lists.contains(dashboardEnabledViewIds, view.id)}"
+                                           th:attr="data-view-id=${view.id}">
+                                    <span><strong th:text="${view.label}">Timeline</strong>
+                                        <small class="text-muted block" th:text="${view.description}">Description</small></span>
+                                </label>
+                            </div>
+                            <div class="mt-3">
+                                <label for="dashboardDefaultView" class="ui-form-label">Default view</label>
+                                <select class="ui-form-select" id="dashboardDefaultView" name="dashboardDefaultView">
+                                    <option value="auto" th:selected="${dashboardDefaultView == 'auto'}">Automatic (Timeline, or Group view at the group count above)</option>
+                                    <option th:each="view : ${dashboardViewOptions}" th:value="${view.id}" th:text="${view.label}"
+                                            th:selected="${dashboardDefaultView == view.id}">Timeline</option>
+                                </select>
+                                <div class="ui-form-text">The view a visitor sees first. A visitor's own choice is remembered in their browser as long as that view is still enabled.</div>
+                            </div>
+                        </fieldset>
                         <div class="mb-4">
                             <label for="timeZone" class="ui-form-label">Time zone</label>
                             <select class="ui-form-select"
@@ -286,5 +308,23 @@
     </div>
 </div>
 <script th:src="@{/js/kairos.js}"></script>
+<script>
+(function () {
+    var root = document.querySelector('[data-role="view-settings"]');
+    if (!root) { return; }
+    var boxes = root.querySelectorAll('input[type="checkbox"][data-view-id]');
+    var select = root.querySelector('#dashboardDefaultView');
+    function sync() {
+        var enabled = {};
+        boxes.forEach(function (box) { enabled[box.getAttribute('data-view-id')] = box.checked; });
+        Array.prototype.forEach.call(select.options, function (option) {
+            if (option.value !== 'auto') { option.disabled = !enabled[option.value]; }
+        });
+        if (select.selectedOptions[0] && select.selectedOptions[0].disabled) { select.value = 'auto'; }
+    }
+    boxes.forEach(function (box) { box.addEventListener('change', sync); });
+    sync();
+})();
+</script>
 </body>
 </html>

@@ -151,9 +151,10 @@ public class ApiController {
         @GetMapping("/resources/status-updates")
     public ResponseEntity<List<ResourceStatusUpdateDTO>> getResourceStatusUpdates(
                 @RequestParam(name = "hours", defaultValue = "24") int hours,
+                @RequestParam(name = "minutes", required = false) Integer minutes,
                 @RequestParam(name = "includeTimeline", defaultValue = "true") boolean includeTimeline) {
-        int normalizedHours = normalizeTimelineHours(hours);
-            return ResponseEntity.ok(resourceStatusStreamService.getSnapshot(normalizedHours, includeTimeline));
+            return ResponseEntity.ok(resourceStatusStreamService.getSnapshotForMinutes(
+                    resolveRangeMinutes(minutes, hours), includeTimeline));
     }
 
         @Operation(summary = "Get resource status update",
@@ -163,14 +164,15 @@ public class ApiController {
     public ResponseEntity<ResourceStatusUpdateDTO> getResourceStatusUpdateByResourceId(
             @PathVariable Long id,
             @RequestParam(name = "hours", defaultValue = "24") int hours,
+            @RequestParam(name = "minutes", required = false) Integer minutes,
             @RequestParam(name = "includeTimeline", defaultValue = "true") boolean includeTimeline,
             Authentication authentication) {
-        int normalizedHours = normalizeTimelineHours(hours);
+        long rangeMinutes = resolveRangeMinutes(minutes, hours);
         boolean authenticated = isAuthenticated(authentication);
         if (resourceService.findById(id).filter(resource -> isVisibleByGroupPolicy(resource, authenticated)).isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-        return resourceStatusStreamService.getSnapshotForResource(id, normalizedHours, includeTimeline)
+        return resourceStatusStreamService.getSnapshotForResourceMinutes(id, rangeMinutes, includeTimeline)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -189,6 +191,21 @@ public class ApiController {
             .filter(resource -> isVisibleByGroupPolicy(resource, authenticated))
                 .map(resource -> ResponseEntity.ok(resourceService.getLatencySamples(resource, normalizedHours)))
                 .orElse(ResponseEntity.notFound().build());
+    }
+
+    /** Shortest and longest window a client may request: 5 minutes to 90 days. */
+    static final int MIN_RANGE_MINUTES = 5;
+    static final int MAX_RANGE_MINUTES = 90 * 24 * 60;
+
+    /** An explicit {@code minutes} value wins (clamped); otherwise the legacy {@code hours} presets apply. */
+    static long resolveRangeMinutes(Integer minutes, int hours) {
+        if (minutes != null) {
+            return Math.min(Math.max(minutes, MIN_RANGE_MINUTES), MAX_RANGE_MINUTES);
+        }
+        return switch (hours) {
+            case 24, 168, 720 -> hours * 60L;
+            default -> 24 * 60L;
+        };
     }
 
     private int normalizeTimelineHours(int hours) {

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!-- Group header shared by the three board views: status dot, name, live up/down/unknown counters -->
+<div th:fragment="groupHead(name, key, groupId)" class="bv-group-head">
+    <span class="status-dot status-unknown" aria-hidden="true" data-group-indicator="true" th:attr="data-group-id=${key}"></span>
+    <h2 class="bv-group-name">
+        <a th:if="${groupId != null}" th:href="@{/groups/{id}(id=${groupId})}" th:text="${name}">Group</a>
+        <span th:unless="${groupId != null}" th:text="${name}">Ungrouped</span>
+    </h2>
+    <span class="group-status-summary bv-chips">
+        <span class="count-chip count-up is-zero" title="Up"><span class="sr-only">Up: </span><b th:attr="data-group-counter='available',data-group-id=${key}">0</b> up</span>
+        <span class="count-chip count-down is-zero" title="Down"><span class="sr-only">Down: </span><b th:attr="data-group-counter='not-available',data-group-id=${key}">0</b> down</span>
+        <span class="count-chip count-unknown is-zero" title="No data"><span class="sr-only">No data: </span><b th:attr="data-group-counter='unknown',data-group-id=${key}">0</b> no data</span>
+    </span>
+</div>
+
+<!-- Name, type and (when permitted) target of a resource, with the live status dot and outage badge -->
+<div th:fragment="identity(resource)" class="bv-id">
+    <span data-role="status-dot" class="status-dot status-unknown" aria-hidden="true"></span>
+    <div class="min-w-0">
+        <a th:href="@{/resources/{id}(id=${resource.id})}" class="font-semibold bv-name" th:text="${resource.name}">Resource</a>
+        <div class="bv-sub">
+            <span th:text="${resource.resourceType}">HTTP</span>
+            <span th:if="${showResourceUrl}" class="bv-target" th:text="${resource.target}">target</span>
+        </div>
+        <div class="outage-inline-badge" hidden data-role="outage-badge">
+            Active outage since <span data-role="outage-since-counter" data-outage-start="">0s</span>
+        </div>
+    </div>
+</div>
+
+<!-- Recorder view: 24 h response-time graph in six 4-hour windows; the graph itself is drawn by monitoring.js -->
+<section th:fragment="recorderGroup(name, key, groupId, resources)" class="bv-group rec-group" th:attr="data-group-id=${key}">
+    <div th:replace="~{fragments/board-views :: groupHead(${name}, ${key}, ${groupId})}"></div>
+    <div class="bv-cols rec-axis" data-role="recorder-axis" aria-hidden="true"><span></span><div class="rec-ticks"></div><span></span></div>
+    <div class="bv-cols bv-row" th:each="resource : ${resources}"
+         data-resource-status="unknown" th:attr="data-resource-id=${resource.id},data-group-id=${key}">
+        <div th:replace="~{fragments/board-views :: identity(${resource})}"></div>
+        <div class="rec-body" data-role="recorder-body">
+            <div class="rc-chart" data-role="recorder-chart"><span class="rc-scale" data-role="recorder-scale"></span><svg viewBox="0 0 89 40" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+            <div class="sid" data-role="recorder-sections" aria-hidden="true"></div>
+            <div class="secs" data-role="recorder-secs"></div>
+        </div>
+        <div class="bv-score">
+            <span class="bv-big resource-uptime">&ndash;</span>
+            <span class="bv-cap" data-role="range-caption">24 hours</span>
+            <span class="bv-cap" data-role="resource-latency"></span>
+        </div>
+    </div>
+</section>
+
+<!-- Ledger view: the state in words, how long, recent outages, 30-day availability -->
+<section th:fragment="ledgerGroup(name, key, groupId, resources)" class="bv-group lg-group" th:attr="data-group-id=${key}">
+    <div th:replace="~{fragments/board-views :: groupHead(${name}, ${key}, ${groupId})}"></div>
+    <div class="lg-row" th:each="resource : ${resources}" th:with="f=${boardFacts[resource.id]}"
+         data-resource-status="unknown" th:attr="data-resource-id=${resource.id},data-group-id=${key}">
+        <div th:replace="~{fragments/board-views :: identity(${resource})}"></div>
+        <div class="lg-mid">
+            <span class="lg-state" data-role="ledger-state"
+                  th:classappend="${f.state == 'available'} ? 'is-up' : (${f.state == 'not-available'} ? 'is-down' : 'is-none')"
+                  th:attr="data-server-state=${f.state}" th:text="${f.headline}">Up for 4 days</span>
+            <span class="lg-sub" data-role="ledger-detail" th:text="${f.detail}">No failed check since then</span>
+            <span class="lg-code" th:if="${f.errorCode != null}" th:text="${f.errorCode}">CONNECTION_REFUSED</span>
+            <div class="lg-strip" data-role="ledger-strip" aria-hidden="true"></div>
+        </div>
+        <ul class="lg-list" aria-label="Recent outages">
+            <li th:each="o : ${f.outages}" class="lg-pill" th:classappend="${o.ongoing} ? 'is-live'" th:attr="data-end-age=${o.endAgeSeconds}">
+                <b th:text="${o.when}">Dec 13</b><span th:text="${o.duration}">47 min</span>
+            </li>
+            <li class="lg-none" data-role="range-none" hidden>No outages in this range</li>
+        </ul>
+        <div class="bv-score">
+            <span class="bv-big resource-uptime">&ndash;</span>
+            <span class="bv-cap" data-role="range-caption">availability</span>
+        </div>
+    </div>
+</section>
+
+<!-- Group log view: who is up or down right now, then the group's recent outages on a rail -->
+<section th:fragment="logGroup(name, key, groupId, resources)" class="bv-group gl-group" th:attr="data-group-id=${key}">
+    <div th:replace="~{fragments/board-views :: groupHead(${name}, ${key}, ${groupId})}"></div>
+    <ul class="ev-states">
+        <li class="ev-state" th:each="resource : ${resources}" data-resource-status="unknown"
+            th:attr="data-resource-id=${resource.id},data-group-id=${key}">
+            <span data-role="status-dot" class="status-dot status-unknown" aria-hidden="true"></span>
+            <a th:href="@{/resources/{id}(id=${resource.id})}" class="font-semibold" th:text="${resource.name}">Resource</a>
+            <span data-role="status-word" class="ev-word">&ndash;</span>
+        </li>
+    </ul>
+    <ol class="ev-rail" th:if="${!#lists.isEmpty(boardEvents.get(key))}">
+        <li class="ev" th:each="e : ${boardEvents.get(key)}" th:classappend="${e.ongoing} ? 'live'" th:attr="data-end-age=${e.endAgeSeconds}">
+            <span class="ev-dot" aria-hidden="true"></span>
+            <div class="ev-when" th:text="${e.when}">Today 09:01</div>
+            <div class="ev-body"><a th:href="@{/resources/{id}(id=${e.resourceId})}" class="font-semibold" th:text="${e.resourceName}">Resource</a>
+                <span th:text="${e.ongoing} ? 'is down' : 'had an outage'">had an outage</span>
+                <span class="ev-dur" th:text="${e.duration}">47 min</span></div>
+        </li>
+    </ol>
+    <div class="ev-clear" data-role="range-clear" th:hidden="${!#lists.isEmpty(boardEvents.get(key))}"><b>All clear.</b> <span data-role="range-clear-text">No outages in this range.</span></div>
+</section>
+
+</body>
+</html>

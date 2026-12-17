@@ -262,6 +262,29 @@ class ResourceServiceTest {
     }
 
     @Test
+    void timelineForShortWindowUsesOneMinuteBlocksAndCoversTheWholeWindow() {
+        MonitoredResource resource = MonitoredResource.builder().id(11L).build();
+        when(checkResultRepository.findByResourceAndCheckedAtAfterOrderByCheckedAtAsc(eq(resource), any(LocalDateTime.class)))
+                .thenReturn(List.of());
+
+        var blocks = resourceService.getTimelineDataForMinutes(resource, 5).timelineBlocks();
+
+        assertThat(blocks).hasSize(5);
+        // consecutive empty buckets end one minute apart
+        assertThat(java.time.Duration.between(blocks.get(0).timestamp(), blocks.get(4).timestamp()).toMinutes()).isEqualTo(4);
+    }
+
+    @Test
+    void timelineForAnUnevenWindowStillHasNinetyBlocks() {
+        MonitoredResource resource = MonitoredResource.builder().id(12L).build();
+        when(checkResultRepository.findByResourceAndCheckedAtAfterOrderByCheckedAtAsc(eq(resource), any(LocalDateTime.class)))
+                .thenReturn(List.of());
+
+        assertThat(resourceService.getTimelineDataForMinutes(resource, 100).timelineBlocks()).hasSize(90);
+        assertThat(resourceService.getTimelineDataForMinutes(resource, 10 * 24 * 60 + 7).timelineBlocks()).hasSize(90);
+    }
+
+    @Test
     void clearGroupAssignmentUnsetsGroupAndSavesAll() {
         ResourceGroup group = ResourceGroup.builder().id(1L).name("backend").build();
         MonitoredResource one = MonitoredResource.builder().id(1L).build();
