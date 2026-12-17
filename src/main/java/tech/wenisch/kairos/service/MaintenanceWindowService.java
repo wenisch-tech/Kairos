@@ -111,6 +111,18 @@ public class MaintenanceWindowService {
         return windowRepository.findByActiveTrue().stream().filter(w -> isOngoing(w, now, zone)).toList();
     }
 
+    /**
+     * Ongoing windows a visitor should hear about: those for all resources, and those covering at
+     * least one resource the visitor can see. Windows for hidden groups stay private.
+     */
+    @Transactional(readOnly = true)
+    public List<MaintenanceWindow> findOngoingAffecting(java.util.Collection<MonitoredResource> visibleResources) {
+        return findOngoing().stream()
+                .filter(w -> w.getScopeType() != NotificationScopeType.SCOPED
+                        || visibleResources.stream().anyMatch(r -> covers(w, r)))
+                .toList();
+    }
+
     /** Stores a placeholder result so the resource shows "maintenance" instead of a stale status. */
     @Transactional
     public CheckResult recordMaintenanceCheck(MonitoredResource resource, MaintenanceWindow window) {

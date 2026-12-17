@@ -62,6 +62,20 @@ resources:
 > Note: Resource discovery services are configured separately in **Admin -> Resource Discovery** and are not part of this monitored-resource import/export format.
 ```
 
+### Optional per-resource fields
+
+These are only written when set, and optional on import:
+
+| Field | Applies to | Meaning |
+|-------|-----------|---------|
+| `checkIntervalSeconds`, `timeoutSeconds` | all | Own interval (min 30) and timeout (1–300) |
+| `outageThreshold`, `recoveryThreshold` | all | Consecutive checks to open / close an outage |
+| `httpMethod`, `expectedStatusCodes`, `bodyKeyword`, `bodyKeywordRegex`, `invertKeyword`, `requestHeaders`, `requestBody`, `followRedirects` | HTTP | See [HTTP assertions](http-assertions-and-maintenance.md) |
+| `dnsRecordType`, `dnsExpectedValue` | DNS | Record type and expected address |
+| `heartbeatToken`, `heartbeatIntervalSeconds`, `heartbeatGraceSeconds` | HEARTBEAT | The token is exported so the push URL keeps working after re-import; treat exports as secrets |
+
+Maintenance windows and notification providers/policies are not part of this format.
+
 ## Compatibility Strategy
 
 The import/export format is intentionally not tied directly to internal DTOs.

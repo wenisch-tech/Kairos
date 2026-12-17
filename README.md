@@ -32,6 +32,8 @@
 
 - **Access mode control** - choose between public access and authenticated-only access for all pages via **Admin -> General Settings**
 - **Multi-protocol monitoring** - HTTP GET checks, Docker image pullability validation via the OCI/Docker Registry HTTP API (no Docker socket required), and TCP port reachability checks (`host:port`); all with configurable intervals and parallelism
+- **HTTP assertions and per-resource tuning** - expected status codes, body keyword/regex (optionally inverted), custom method/headers/body, redirect control, plus per-resource check interval, timeout and failure/recovery thresholds
+- **Maintenance windows** - one-off, daily or weekly windows for all resources, groups or single resources; checks are paused from outage and uptime accounting and notifications are suppressed
 - **Ping, DNS and heartbeat checks** - host reachability, name resolution (optionally compared with expected addresses) and push monitoring for cron jobs and backups via a secret `/api/heartbeat/<token>` URL
 - **Proxy support** - global HTTP and SOCKS proxy configuration with per-protocol enable switches, proxy authentication, and blacklist/whitelist routing rules with wildcard pattern matching so individual targets or whole domain groups can bypass or use the proxy
 - **Resource discovery services** - configure discovery sources (currently Docker registry/namespace discovery, for example `ghcr.io/wenisch-tech`) and Kairos auto-creates/updates Docker resources for discovered images (optional recursive traversal)

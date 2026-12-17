@@ -724,38 +724,12 @@ public class AdminController {
                                  @RequestParam(name = "checkIntervalSeconds", required = false) Integer checkIntervalSeconds,
                                  @RequestParam(name = "timeoutSeconds", required = false) Integer timeoutSeconds,
                                  RedirectAttributes redirectAttributes) {
-        if (checkIntervalSeconds != null && checkIntervalSeconds < CheckExecutorService.MIN_RESOURCE_INTERVAL_SECONDS) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Check interval must be at least "
-                    + CheckExecutorService.MIN_RESOURCE_INTERVAL_SECONDS + " seconds, or empty to use the type default.");
-            return "redirect:/admin/resources/edit/" + id;
-        }
-        if (timeoutSeconds != null && (timeoutSeconds < 1 || timeoutSeconds > 300)) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Timeout must be between 1 and 300 seconds, or empty for the default.");
-            return "redirect:/admin/resources/edit/" + id;
-        }
-        if (resourceType == ResourceType.HTTP) {
-            if (!tech.wenisch.kairos.service.HttpAssertions.isValidStatusSpec(expectedStatusCodes)) {
-                redirectAttributes.addFlashAttribute("errorMessage",
-                        "Expected status codes must be codes or ranges between 100 and 599, e.g. 200-299,301.");
-                return "redirect:/admin/resources/edit/" + id;
-            }
-            if (bodyKeywordRegex && bodyKeyword != null && !bodyKeyword.isBlank()) {
-                try {
-                    java.util.regex.Pattern.compile(bodyKeyword);
-                } catch (java.util.regex.PatternSyntaxException ex) {
-                    redirectAttributes.addFlashAttribute("errorMessage", "Invalid keyword regular expression: " + ex.getDescription());
-                    return "redirect:/admin/resources/edit/" + id;
-                }
-            }
-        }
-        if ((outageThreshold != null && (outageThreshold < 1 || outageThreshold > 100))
-                || (recoveryThreshold != null && (recoveryThreshold < 1 || recoveryThreshold > 100))) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Failure and recovery thresholds must be between 1 and 100, or empty for the type default.");
-            return "redirect:/admin/resources/edit/" + id;
-        }
-        if ((heartbeatIntervalSeconds != null && heartbeatIntervalSeconds < 1)
-                || (heartbeatGraceSeconds != null && heartbeatGraceSeconds < 0)) {
-            redirectAttributes.addFlashAttribute("errorMessage", "Heartbeat interval must be at least 1 second and grace cannot be negative.");
+        String invalid = tech.wenisch.kairos.service.ResourceOptionsValidator.validate(
+                new tech.wenisch.kairos.service.ResourceOptionsValidator.Options(resourceType, checkIntervalSeconds,
+                        timeoutSeconds, outageThreshold, recoveryThreshold, heartbeatIntervalSeconds,
+                        heartbeatGraceSeconds, expectedStatusCodes, bodyKeyword, bodyKeywordRegex, requestHeaders));
+        if (invalid != null) {
+            redirectAttributes.addFlashAttribute("errorMessage", invalid);
             return "redirect:/admin/resources/edit/" + id;
         }
         resourceService.findById(id).ifPresentOrElse(resource -> {
@@ -766,6 +740,9 @@ public class AdminController {
             if (resourceType == ResourceType.HEARTBEAT) {
                 resource.setHeartbeatIntervalSeconds(heartbeatIntervalSeconds);
                 resource.setHeartbeatGraceSeconds(heartbeatGraceSeconds);
+            } else {
+                // The push URL must stop working when the resource is no longer a heartbeat monitor.
+                resource.setHeartbeatToken(null);
             }
             if (resourceType == ResourceType.HTTP) {
                 resource.setHttpMethod(blankToNull(httpMethod));

@@ -7,6 +7,7 @@ import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.NotificationPolicy;
 import tech.wenisch.kairos.entity.NotificationProvider;
 import tech.wenisch.kairos.entity.NotificationScopeType;
+import tech.wenisch.kairos.entity.Outage;
 import tech.wenisch.kairos.entity.ResourceGroup;
 import tech.wenisch.kairos.repository.MonitoredResourceRepository;
 import tech.wenisch.kairos.repository.NotificationPolicyRepository;
@@ -27,6 +28,8 @@ public class NotificationPolicyService {
     private final ResourceGroupRepository resourceGroupRepository;
     private final MonitoredResourceRepository monitoredResourceRepository;
     private final tech.wenisch.kairos.repository.OutageNotificationLogRepository outageNotificationLogRepository;
+    private final tech.wenisch.kairos.repository.OutageRepository outageRepository;
+    private final OutageNotificationLogService outageNotificationLogService;
 
     public List<NotificationPolicy> findAll() {
         return notificationPolicyRepository.findAll();
@@ -36,9 +39,20 @@ public class NotificationPolicyService {
         return notificationPolicyRepository.findById(id);
     }
 
-    @Transactional
     public NotificationPolicy save(NotificationPolicy policy, Long providerId,
                                    List<Long> scopedGroupIds, List<Long> scopedResourceIds) {
+        return save(policy, providerId, scopedGroupIds, scopedResourceIds, false);
+    }
+
+    /**
+     * @param reportExistingOutagesAsSent true when the policy just started holding starts back
+     *        (new policy, or damping switched on). Outages that are ongoing now are then treated as
+     *        already reported, so enabling a delay does not flood the channel with old outages.
+     */
+    @Transactional
+    public NotificationPolicy save(NotificationPolicy policy, Long providerId,
+                                   List<Long> scopedGroupIds, List<Long> scopedResourceIds,
+                                   boolean reportExistingOutagesAsSent) {
         NotificationProvider provider = notificationProviderRepository.findById(providerId)
                 .orElseThrow(() -> new IllegalArgumentException("Provider not found: " + providerId));
         policy.setProvider(provider);
@@ -56,7 +70,15 @@ public class NotificationPolicyService {
         policy.setScopedGroups(groups);
         policy.setScopedResources(resources);
 
-        return notificationPolicyRepository.save(policy);
+        NotificationPolicy saved = notificationPolicyRepository.save(policy);
+        if (reportExistingOutagesAsSent && saved.tracksStarts() && saved.isNotifyOnOutageStarted()) {
+            for (Outage outage : outageRepository.findAllActiveWithResource()) {
+                if (saved.covers(outage.getResource())) {
+                    outageNotificationLogService.markReported(saved.getId(), outage.getId());
+                }
+            }
+        }
+        return saved;
     }
 
     @Transactional

@@ -13,18 +13,14 @@ import java.util.List;
 
 @Repository
 public interface MonitoredResourceRepository extends JpaRepository<MonitoredResource, Long> {
+    /**
+     * Every active resource of every type. This used to list the types explicitly, which silently
+     * left out TCP and would have left out each type added later.
+     */
     @Query("""
             select distinct r from MonitoredResource r
             left join fetch r.groups g
             where r.active = true
-                and r.resourceType in (
-                    tech.wenisch.kairos.entity.ResourceType.HTTP,
-                    tech.wenisch.kairos.entity.ResourceType.DOCKER,
-                    tech.wenisch.kairos.entity.ResourceType.PING,
-                    tech.wenisch.kairos.entity.ResourceType.DNS,
-                    tech.wenisch.kairos.entity.ResourceType.HEARTBEAT,
-                    tech.wenisch.kairos.entity.ResourceType.LITELLM_MODEL
-                )
             order by r.displayOrder asc
             """)
     List<MonitoredResource> findAllActiveForLanding();
@@ -36,10 +32,13 @@ public interface MonitoredResourceRepository extends JpaRepository<MonitoredReso
             """)
     List<MonitoredResource> findAllForAdmin();
 
-    /** Records a heartbeat without touching other columns. Returns the number of matching active resources. */
+    /**
+     * Records a heartbeat without touching other columns. Returns the number of matching resources.
+     * Paused (inactive) resources still accept it, so a job that reports to a paused monitor does not fail.
+     */
     @Modifying
     @Transactional
-    @Query("update MonitoredResource r set r.lastHeartbeatAt = :at where r.heartbeatToken = :token and r.active = true")
+    @Query("update MonitoredResource r set r.lastHeartbeatAt = :at where r.heartbeatToken = :token")
     int recordHeartbeat(@Param("token") String token, @Param("at") java.time.LocalDateTime at);
 
     List<MonitoredResource> findByActiveTrue();

@@ -257,7 +257,7 @@ public class NotificationAdminController {
             redirectAttributes.addFlashAttribute("errorMessage", problem);
             return "redirect:/admin/notification-policies/new";
         }
-        notificationPolicyService.save(policy, providerId, scopedGroupIds, scopedResourceIds);
+        notificationPolicyService.save(policy, providerId, scopedGroupIds, scopedResourceIds, true);
         redirectAttributes.addFlashAttribute("successMessage", "Notification policy '" + name + "' created.");
         return "redirect:/admin/notification-policies";
     }
@@ -299,13 +299,15 @@ public class NotificationAdminController {
             return "redirect:/admin/notification-policies/edit/" + id;
         }
         notificationPolicyService.findById(id).ifPresent(policy -> {
+            boolean wasTracked = policy.tracksStarts();
             applyDamping(policy, startDelaySeconds, quietHoursEnabled, quietStart, quietEnd);
             policy.setName(name);
             policy.setNotifyOnOutageStarted(notifyOnOutageStarted);
             policy.setNotifyOnOutageEnded(notifyOnOutageEnded);
             policy.setNotifyOnCertificateExpiring(notifyOnCertificateExpiring);
             policy.setScopeType(scopeType);
-            notificationPolicyService.save(policy, providerId, scopedGroupIds, scopedResourceIds);
+            notificationPolicyService.save(policy, providerId, scopedGroupIds, scopedResourceIds,
+                    !wasTracked && policy.tracksStarts());
         });
         redirectAttributes.addFlashAttribute("successMessage", "Notification policy updated.");
         return "redirect:/admin/notification-policies";

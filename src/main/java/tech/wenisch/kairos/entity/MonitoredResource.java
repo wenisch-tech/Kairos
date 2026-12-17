@@ -63,6 +63,7 @@ public class MonitoredResource {
 
     /** Secret in the push URL. Never serialized; shown only to admins. */
     @JsonIgnore
+    @ToString.Exclude
     @Column(length = 64)
     private String heartbeatToken;
 

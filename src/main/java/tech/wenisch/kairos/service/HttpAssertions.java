@@ -31,6 +31,9 @@ public final class HttpAssertions {
         return METHODS.contains(normalized) ? normalized : "GET";
     }
 
+    /** RFC 9110 token characters. */
+    private static final Pattern HEADER_NAME = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
+
     /** Headers as name/value pairs. Blank, malformed and JDK-restricted lines are skipped. */
     static List<String[]> headers(String raw) {
         List<String[]> headers = new ArrayList<>();
@@ -38,18 +41,39 @@ public final class HttpAssertions {
             return headers;
         }
         for (String line : raw.split("\\R")) {
-            int colon = line.indexOf(':');
-            if (colon <= 0) {
-                continue;
+            String[] header = parseHeader(line);
+            if (header != null) {
+                headers.add(header);
             }
-            String name = line.substring(0, colon).trim();
-            String value = line.substring(colon + 1).trim();
-            if (name.isEmpty() || name.contains(" ") || RESTRICTED_HEADERS.contains(name.toLowerCase(Locale.ROOT))) {
-                continue;
-            }
-            headers.add(new String[]{name, value});
         }
         return headers;
+    }
+
+    /** The first non-blank line that {@link #headers} would drop, or null. */
+    public static String firstInvalidHeaderLine(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        for (String line : raw.split("\\R")) {
+            if (!line.isBlank() && parseHeader(line) == null) {
+                return line.trim();
+            }
+        }
+        return null;
+    }
+
+    private static String[] parseHeader(String line) {
+        int colon = line.indexOf(':');
+        if (colon <= 0) {
+            return null;
+        }
+        String name = line.substring(0, colon).trim();
+        String value = line.substring(colon + 1).trim();
+        if (!HEADER_NAME.matcher(name).matches() || RESTRICTED_HEADERS.contains(name.toLowerCase(Locale.ROOT))
+                || value.chars().anyMatch(c -> c < 0x20 && c != '\t' || c == 0x7f)) {
+            return null;
+        }
+        return new String[]{name, value};
     }
 
     /**

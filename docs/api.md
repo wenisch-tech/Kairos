@@ -239,10 +239,18 @@ Add a new resource to monitor.
 | Field | Type | Values | Required |
 |-------|------|--------|----------|
 | `name` | string | Any display name | Yes |
-| `resourceType` | string | `HTTP`, `DOCKER`, or `TCP` | Yes |
-| `target` | string | Full URL (HTTP), Docker image reference (DOCKER), or `host:port` (TCP) | Yes |
+| `resourceType` | string | `HTTP`, `DOCKER`, `TCP`, `PING`, `DNS` or `HEARTBEAT` | Yes |
+| `target` | string | Full URL (HTTP), Docker image reference (DOCKER), `host:port` (TCP), host name (PING, DNS). Not required for HEARTBEAT | Yes (except HEARTBEAT) |
 | `skipTLS` | boolean | `true` or `false`; applies to HTTPS connections (HTTP checks and Docker registry checks) | No |
 | `recursive` | boolean | `true` or `false`; used by resource types that support recursive behavior | No |
+| `checkIntervalSeconds` | integer | Own check interval, at least 30; empty uses the type default | No |
+| `timeoutSeconds` | integer | 1–300; empty uses the default | No |
+| `outageThreshold` / `recoveryThreshold` | integer | 1–100 consecutive checks to open / close an outage; empty uses the type default | No |
+| `httpMethod`, `expectedStatusCodes`, `bodyKeyword`, `bodyKeywordRegex`, `invertKeyword`, `requestHeaders`, `requestBody`, `followRedirects` | mixed | HTTP assertions, see [HTTP assertions](http-assertions-and-maintenance.md) | No |
+| `dnsRecordType`, `dnsExpectedValue` | string | DNS checks (`A`/`AAAA`) | No |
+| `heartbeatIntervalSeconds`, `heartbeatGraceSeconds` | integer | HEARTBEAT checks, see [Ping, DNS and Heartbeat](ping-dns-heartbeat-checks.md) | No |
+
+Invalid option values (for example a status spec such as `abc`, an invalid keyword regex, a timeout of 0 or a restricted header) return `400 Bad Request`.
 
 **Response** `200 OK` — the created resource object
 
@@ -512,8 +520,8 @@ Add a new resource to monitor.
 | Field | Type | Values | Required |
 |-------|------|--------|----------|
 | `name` | string | Any display name | Yes |
-| `resourceType` | string | `HTTP`, `DOCKER`, or `TCP` | Yes |
-| `target` | string | Full URL (HTTP), Docker image reference (DOCKER), or `host:port` (TCP) | Yes |
+| `resourceType` | string | `HTTP`, `DOCKER`, `TCP`, `PING`, `DNS` or `HEARTBEAT` | Yes |
+| `target` | string | Full URL (HTTP), Docker image reference (DOCKER), `host:port` (TCP), host name (PING, DNS). Not required for HEARTBEAT | Yes (except HEARTBEAT) |
 | `skipTLS` | boolean | `true` or `false`; applies to HTTPS connections | No |
 | `recursive` | boolean | `true` or `false`; used by resource types that support recursive behavior | No |
 

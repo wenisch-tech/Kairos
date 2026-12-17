@@ -322,6 +322,17 @@ public class ApiController {
     })
     @PostMapping("/resources")
     public ResponseEntity<MonitoredResource> addResource(@RequestBody ResourceDTO dto) {
+        if (dto.getResourceType() == null || dto.getName() == null || dto.getName().isBlank()
+                || (dto.getResourceType() != tech.wenisch.kairos.entity.ResourceType.HEARTBEAT
+                    && (dto.getTarget() == null || dto.getTarget().isBlank()))
+                || tech.wenisch.kairos.service.ResourceOptionsValidator.validate(
+                        new tech.wenisch.kairos.service.ResourceOptionsValidator.Options(dto.getResourceType(),
+                                dto.getCheckIntervalSeconds(), dto.getTimeoutSeconds(), dto.getOutageThreshold(),
+                                dto.getRecoveryThreshold(), dto.getHeartbeatIntervalSeconds(), dto.getHeartbeatGraceSeconds(),
+                                dto.getExpectedStatusCodes(), dto.getBodyKeyword(), dto.isBodyKeywordRegex(),
+                                dto.getRequestHeaders())) != null) {
+            return ResponseEntity.badRequest().build();
+        }
         ResourceGroup group = null;
         if (dto.getGroupId() != null) {
             group = resourceGroupService.findById(dto.getGroupId()).orElse(null);
@@ -330,15 +341,14 @@ public class ApiController {
         MonitoredResource resource = MonitoredResource.builder()
                 .name(dto.getName())
                 .resourceType(dto.getResourceType())
-                .target(dto.getTarget())
+                .target(dto.getTarget() == null ? "" : dto.getTarget().trim())
                 .skipTls(dto.isSkipTls())
                 .recursive(dto.isRecursive())
             .displayOrder(java.util.Optional.ofNullable(dto.getDisplayOrder()).orElse(0))
                 .active(true)
                 .outageThreshold(dto.getOutageThreshold())
                 .recoveryThreshold(dto.getRecoveryThreshold())
-                .checkIntervalSeconds(dto.getCheckIntervalSeconds() == null ? null
-                        : Math.max(CheckExecutorService.MIN_RESOURCE_INTERVAL_SECONDS, dto.getCheckIntervalSeconds()))
+                .checkIntervalSeconds(dto.getCheckIntervalSeconds())
                 .timeoutSeconds(dto.getTimeoutSeconds())
                 .dnsRecordType(dto.getDnsRecordType())
                 .dnsExpectedValue(dto.getDnsExpectedValue())

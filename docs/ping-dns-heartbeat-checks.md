@@ -49,7 +49,7 @@ Set the check interval of the resource to at most your heartbeat interval.
 !!! warning
     Anyone who knows the push URL can report the job as alive. The token is not shown on the public dashboard or returned by the API,
     but it is part of the YAML export. Use **Create a new URL** on the resource if it leaks; the old URL stops working at once.
-    Unknown, disabled and malformed tokens all receive the same `404`.
+    Unknown and malformed tokens receive `404`. Paused resources still accept pings (and return `200`) so a monitor you resume does not start out with a false alarm.
 
 Only administrators can create heartbeat resources. They cannot be submitted through the public "Submit Resource" form.
 

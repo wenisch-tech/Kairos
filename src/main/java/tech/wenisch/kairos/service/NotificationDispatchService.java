@@ -16,15 +16,12 @@ import tech.wenisch.kairos.entity.ResourceGroup;
 import tech.wenisch.kairos.repository.MonitoredResourceRepository;
 import tech.wenisch.kairos.repository.NotificationPolicyRepository;
 import tech.wenisch.kairos.repository.OutageRepository;
-import tech.wenisch.kairos.entity.NotificationProviderType;
 import tech.wenisch.kairos.service.channel.ChannelNotifier;
 import tech.wenisch.kairos.service.channel.NotificationMessageFactory;
 
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.EnumMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -46,13 +43,8 @@ public class NotificationDispatchService {
     private final ApplicationTimeService applicationTimeService;
     private final List<ChannelNotifier> channelNotifiers;
 
-    private Map<NotificationProviderType, ChannelNotifier> notifiersByType() {
-        Map<NotificationProviderType, ChannelNotifier> map = new EnumMap<>(NotificationProviderType.class);
-        channelNotifiers.forEach(n -> map.put(n.type(), n));
-        return map;
-    }
-
-    @Transactional(readOnly = true)
+    // Not read-only: policies that hold back starts record what they reported.
+    @Transactional
     public void dispatch(NotificationEvent event, Outage outage, MonitoredResource resource) {
         List<NotificationPolicy> policies = switch (event) {
             case OUTAGE_STARTED -> notificationPolicyRepository.findAllByNotifyOnOutageStartedTrue();
@@ -102,12 +94,30 @@ public class NotificationDispatchService {
         }
     }
 
-    private ChannelNotifier channelNotifier(NotificationProvider provider) {
-        ChannelNotifier notifier = notifiersByType().get(provider.getType());
-        if (notifier == null) {
-            throw new IllegalStateException("No notifier for provider type " + provider.getType());
+    private volatile long lastLogCleanupMillis;
+
+    /** Log entries of deleted outages (retention, manual delete) are useless; clear them a few times a day. */
+    private void removeOrphanedLogEntriesOccasionally() {
+        long now = System.currentTimeMillis();
+        if (now - lastLogCleanupMillis < 6 * 3_600_000L) {
+            return;
         }
-        return notifier;
+        lastLogCleanupMillis = now;
+        try {
+            int removed = outageNotificationLogService.deleteOrphans();
+            if (removed > 0) {
+                log.debug("Removed {} notification log entries of deleted outages", removed);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Could not clean up notification log entries: {}", ex.getMessage());
+        }
+    }
+
+    private ChannelNotifier channelNotifier(NotificationProvider provider) {
+        return channelNotifiers.stream()
+                .filter(n -> n.type() == provider.getType())
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No notifier for provider type " + provider.getType()));
     }
 
     private boolean claim(NotificationPolicy policy, Outage outage) {
@@ -137,6 +147,7 @@ public class NotificationDispatchService {
     @Scheduled(fixedDelay = 10_000, initialDelay = 20_000)
     @Transactional
     public void sendDeferredOutageNotifications() {
+        removeOrphanedLogEntriesOccasionally();
         List<NotificationPolicy> tracked = notificationPolicyRepository.findAllByNotifyOnOutageStartedTrue().stream()
                 .filter(NotificationPolicy::tracksStarts).toList();
         if (tracked.isEmpty()) {
@@ -197,17 +208,6 @@ public class NotificationDispatchService {
     }
 
     private boolean matchesScope(NotificationPolicy policy, MonitoredResource resource) {
-        if (policy.getScopeType() == NotificationScopeType.ALL) {
-            return true;
-        }
-        // SCOPED: resource is in scopedResources OR any resource group overlaps with scopedGroups
-        if (policy.getScopedResources().contains(resource)) {
-            return true;
-        }
-        Set<Long> policyGroupIds = policy.getScopedGroups().stream()
-                .map(ResourceGroup::getId)
-                .collect(Collectors.toSet());
-        return resource.getGroups().stream()
-                .anyMatch(g -> policyGroupIds.contains(g.getId()));
+        return policy.covers(resource);
     }
 }

@@ -17,6 +17,8 @@ import db.migration.V2__expand_resource_type_for_dockerrepository;
 import db.migration.V30__add_application_time_zone_setting;
 import db.migration.V31__add_availability_percentage_decimal_places_setting;
 import db.migration.V32__repair_availability_percentage_decimal_places_setting;
+import db.migration.V44__allow_ping_dns_heartbeat_resource_types;
+import db.migration.V46__allow_more_notification_provider_types;
 import db.migration.V4__backfill_outages_from_history;
 import db.migration.V6__add_check_history_retention_config;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
@@ -48,7 +50,9 @@ public class FlywayMigrationConfig {
                 new V29__add_only_tagged_resources_to_discovery(),
                 new V30__add_application_time_zone_setting(),
                 new V31__add_availability_percentage_decimal_places_setting(),
-                new V32__repair_availability_percentage_decimal_places_setting()
+                new V32__repair_availability_percentage_decimal_places_setting(),
+                new V44__allow_ping_dns_heartbeat_resource_types(),
+                new V46__allow_more_notification_provider_types()
         );
     }
 

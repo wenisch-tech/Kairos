@@ -56,11 +56,11 @@ class HeartbeatIntegrationTest {
     }
 
     @Test
-    void unknownAndInactiveTokensGetTheSameNotFound() throws Exception {
-        MonitoredResource inactive = heartbeatResource(false);
-        mvc.perform(get("/api/heartbeat/" + inactive.getHeartbeatToken())).andExpect(status().isNotFound());
+    void unknownTokensGetNotFoundButPausedResourcesStillAcceptPings() throws Exception {
+        MonitoredResource paused = heartbeatResource(false);
         mvc.perform(get("/api/heartbeat/not-a-real-token")).andExpect(status().isNotFound());
-        assertThat(resources.findById(inactive.getId()).orElseThrow().getLastHeartbeatAt()).isNull();
+        mvc.perform(get("/api/heartbeat/" + paused.getHeartbeatToken())).andExpect(status().isOk());
+        assertThat(resources.findById(paused.getId()).orElseThrow().getLastHeartbeatAt()).isNotNull();
     }
 
     @Test

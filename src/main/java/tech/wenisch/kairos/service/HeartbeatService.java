@@ -37,7 +37,7 @@ public class HeartbeatService {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    /** Stores the heartbeat. False when no active resource has this token. */
+    /** Stores the heartbeat. False when no resource has this token. */
     public boolean receive(String token) {
         if (token == null || token.isBlank() || token.length() > 64) {
             return false;
@@ -49,7 +49,13 @@ public class HeartbeatService {
         // The passed entity may predate the latest heartbeat, so read the stored value.
         MonitoredResource current = resourceRepository.findById(resource.getId()).orElse(resource);
         LocalDateTime now = applicationTimeService.now();
-        Verdict verdict = evaluate(current, now);
+        // If the previous check was a maintenance placeholder, maintenance just ended. The job may have been
+        // paused with it, so it gets a fresh period before it counts as late.
+        LocalDateTime maintenanceEnded = checkResultRepository.findTopByResourceOrderByCheckedAtDesc(resource)
+                .filter(r -> MaintenanceWindowService.MAINTENANCE_ERROR_CODE.equals(r.getErrorCode()))
+                .map(CheckResult::getCheckedAt)
+                .orElse(null);
+        Verdict verdict = evaluate(current, now, maintenanceEnded);
         CheckResult saved = checkResultRepository.save(CheckResult.builder()
                 .resource(resource)
                 .status(verdict.status())
@@ -67,6 +73,14 @@ public class HeartbeatService {
     }
 
     static Verdict evaluate(MonitoredResource resource, LocalDateTime now) {
+        return evaluate(resource, now, null);
+    }
+
+    /**
+     * @param lastMaintenanceCheck time of the last maintenance placeholder, or null. Counts like a heartbeat
+     *        for the purpose of the deadline, but does not make the resource available.
+     */
+    static Verdict evaluate(MonitoredResource resource, LocalDateTime now, LocalDateTime lastMaintenanceCheck) {
         int interval = positiveOr(resource.getHeartbeatIntervalSeconds(), DEFAULT_INTERVAL_SECONDS);
         int grace = positiveOr(resource.getHeartbeatGraceSeconds(), DEFAULT_GRACE_SECONDS);
         Duration allowed = Duration.ofSeconds((long) interval + grace);
@@ -74,14 +88,26 @@ public class HeartbeatService {
         LocalDateTime last = resource.getLastHeartbeatAt();
         // Until the first heartbeat, give the job a full period from creation before complaining.
         LocalDateTime reference = last != null ? last : resource.getCreatedAt();
+        boolean afterMaintenance = lastMaintenanceCheck != null
+                && (reference == null || lastMaintenanceCheck.isAfter(reference));
+        if (afterMaintenance) {
+            reference = lastMaintenanceCheck;
+        }
         if (reference == null) {
             return new Verdict(CheckStatus.UNKNOWN, "Waiting for the first heartbeat", "NO_HEARTBEAT_YET");
         }
         Duration age = Duration.between(reference, now);
+        boolean heard = last != null && !afterMaintenance;
         if (age.compareTo(allowed) <= 0) {
-            return last != null
-                    ? new Verdict(CheckStatus.AVAILABLE, "Last heartbeat " + age.toSeconds() + " s ago", null)
-                    : new Verdict(CheckStatus.UNKNOWN, "Waiting for the first heartbeat", "NO_HEARTBEAT_YET");
+            if (heard) {
+                return new Verdict(CheckStatus.AVAILABLE, "Last heartbeat " + age.toSeconds() + " s ago", null);
+            }
+            return new Verdict(CheckStatus.UNKNOWN, afterMaintenance
+                    ? "Waiting for a heartbeat after maintenance" : "Waiting for the first heartbeat", "NO_HEARTBEAT_YET");
+        }
+        if (afterMaintenance) {
+            return new Verdict(CheckStatus.NOT_AVAILABLE, "No heartbeat since maintenance ended (allowed "
+                    + allowed.toSeconds() + " s)", "HEARTBEAT_MISSED");
         }
         return new Verdict(CheckStatus.NOT_AVAILABLE, last != null
                 ? "No heartbeat for " + age.toSeconds() + " s (allowed " + allowed.toSeconds() + " s)"

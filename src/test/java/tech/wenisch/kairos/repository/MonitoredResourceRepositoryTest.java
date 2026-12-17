@@ -70,4 +70,22 @@ class MonitoredResourceRepositoryTest {
                 .containsExactlyInAnyOrder("Public", "Authenticated");
         assertThat(persistenceUnitUtil.isLoaded(resource, "groups")).isTrue();
     }
+
+    @Test
+    void findAllActiveForLandingIncludesEveryResourceType() {
+        for (ResourceType type : new ResourceType[]{ResourceType.TCP, ResourceType.DNS, ResourceType.PING}) {
+            entityManager.persist(MonitoredResource.builder()
+                    .name("r-" + type)
+                    .resourceType(type)
+                    .target("example.test")
+                    .active(true)
+                    .build());
+        }
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(repository.findAllActiveForLanding())
+                .extracting(MonitoredResource::getResourceType)
+                .containsExactlyInAnyOrder(ResourceType.TCP, ResourceType.DNS, ResourceType.PING);
+    }
 }

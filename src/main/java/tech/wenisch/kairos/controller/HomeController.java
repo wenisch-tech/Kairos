@@ -134,7 +134,7 @@ public class HomeController {
         model.addAttribute("initialDashboardViewMode", initialDashboardViewMode);
         addFaviconVersions(model, authentication);
         model.addAttribute("announcements", announcementService.findAllActiveForPublicView());
-        model.addAttribute("activeMaintenance", maintenanceWindowService.findOngoing());
+        model.addAttribute("activeMaintenance", maintenanceWindowService.findOngoingAffecting(resources));
         model.addAttribute("allowPublicAdd", allowPublicAdd);
         model.addAttribute("allowResourceSubmit", allowResourceSubmit);
         model.addAttribute("showResourceUrl", shouldShowResourceUrl(authentication));
