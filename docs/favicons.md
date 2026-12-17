@@ -21,7 +21,7 @@ Configured under **Admin → General Settings → Favicons**.
 - Kairos looks for `<link rel="icon">`, `shortcut icon` and `apple-touch-icon` in the page and then tries `/favicon.ico`.
 - The resource's proxy routing, `skipTLS` setting and the trusted root certificates apply. Basic Auth credentials are only sent to the target's own host.
 - Favicon requests use the `User-Agent` `Kairos`.
-- Icon URLs must be HTTPS. For a plain `http://` target (such as localhost or an intranet host) `http://` icon URLs are fetched too. Icons must be PNG, ICO, GIF, JPEG, WebP or SVG and at most 256 KB.
+- Icon URLs must be HTTPS. For a plain `http://` target (such as localhost or an intranet host) `http://` icon URLs are fetched too. Icons must be PNG, ICO, GIF, JPEG, WebP or SVG. They are stored at up to 256 KB; larger PNG, JPEG and GIF icons (up to 4 MB) are scaled down to 64 px automatically, while larger ICO, WebP and SVG files are skipped.
 - A temporary error keeps the previous icon. It is removed when the page loads but no longer provides one.
 
 Icons are stored in the Kairos database and served by Kairos, so visitors' browsers never contact the monitored target. A new or changed icon appears on the next page load.
