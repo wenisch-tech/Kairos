@@ -75,6 +75,78 @@
                             <div class="ui-form-text">Used for HTTPS connections (HTTP checks and Docker registry checks).</div>
                         </div>
 
+                        <div class="mb-4">
+                            <label class="ui-form-label" for="checkIntervalSeconds">Check interval (seconds)</label>
+                            <input type="number" class="ui-form-control" id="checkIntervalSeconds" name="checkIntervalSeconds"
+                                   min="30" step="1" placeholder="Use resource type default" th:value="${resource.checkIntervalSeconds}">
+                            <div class="ui-form-text">Minimum 30. Leave empty to use the interval of the resource type.</div>
+                        </div>
+
+                        <div class="mb-4" x-show="resourceType !== 'DOCKER'" x-cloak>
+                            <label class="ui-form-label" for="timeoutSeconds">Timeout (seconds)</label>
+                            <input type="number" class="ui-form-control" id="timeoutSeconds" name="timeoutSeconds"
+                                   min="1" max="300" step="1" placeholder="Default" th:value="${resource.timeoutSeconds}"
+                                   :disabled="resourceType === 'DOCKER'">
+                            <div class="ui-form-text">Applies to HTTP and TCP checks. Empty uses the default (HTTP 15 s, TCP 10 s).</div>
+                        </div>
+
+                        <div x-show="resourceType === 'HTTP'" x-cloak>
+                            <h6 class="mb-3">HTTP check options</h6>
+
+                            <div class="mb-4">
+                                <label class="ui-form-label" for="httpMethod">Method</label>
+                                <select class="ui-form-select" id="httpMethod" name="httpMethod" :disabled="resourceType !== 'HTTP'">
+                                    <option th:each="m : ${T(java.util.List).of('GET','HEAD','POST','PUT','PATCH','DELETE','OPTIONS')}"
+                                            th:value="${m}" th:text="${m}"
+                                            th:selected="${(resource.httpMethod ?: 'GET') == m}">GET</option>
+                                </select>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="ui-form-label" for="expectedStatusCodes">Expected status codes</label>
+                                <input type="text" class="ui-form-control" id="expectedStatusCodes" name="expectedStatusCodes"
+                                       maxlength="255" placeholder="200-299" th:value="${resource.expectedStatusCodes}"
+                                       :disabled="resourceType !== 'HTTP'">
+                                <div class="ui-form-text">Comma-separated codes or ranges, e.g. <code>200-299,301,404</code>. Empty means 200-299.</div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="ui-form-label" for="bodyKeyword">Response must contain</label>
+                                <input type="text" class="ui-form-control" id="bodyKeyword" name="bodyKeyword"
+                                       maxlength="1000" th:value="${resource.bodyKeyword}" :disabled="resourceType !== 'HTTP'">
+                                <div class="ui-form-check mt-2">
+                                    <input class="ui-form-check-input" type="checkbox" id="bodyKeywordRegex" name="bodyKeywordRegex" value="true"
+                                           th:checked="${resource.bodyKeywordRegex}" :disabled="resourceType !== 'HTTP'">
+                                    <label class="ui-form-check-label" for="bodyKeywordRegex">Treat as regular expression</label>
+                                </div>
+                                <div class="ui-form-check">
+                                    <input class="ui-form-check-input" type="checkbox" id="invertKeyword" name="invertKeyword" value="true"
+                                           th:checked="${resource.invertKeyword}" :disabled="resourceType !== 'HTTP'">
+                                    <label class="ui-form-check-label" for="invertKeyword">Fail if it is found instead</label>
+                                </div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="ui-form-label" for="requestHeaders">Request headers</label>
+                                <textarea class="ui-form-control" id="requestHeaders" name="requestHeaders" rows="3"
+                                          placeholder="Header-Name: value" th:text="${resource.requestHeaders}"
+                                          :disabled="resourceType !== 'HTTP'"></textarea>
+                                <div class="ui-form-text">One <code>Name: value</code> per line. Overrides a matching stored Authorization.</div>
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="ui-form-label" for="requestBody">Request body</label>
+                                <textarea class="ui-form-control" id="requestBody" name="requestBody" rows="3"
+                                          th:text="${resource.requestBody}" :disabled="resourceType !== 'HTTP'"></textarea>
+                            </div>
+
+                            <div class="ui-form-check mb-6">
+                                <input class="ui-form-check-input" type="checkbox" id="followRedirects" name="followRedirects" value="true"
+                                       th:checked="${resource.followRedirects}" :disabled="resourceType !== 'HTTP'">
+                                <label class="ui-form-check-label" for="followRedirects">Follow redirects</label>
+                            </div>
+                        </div>
+
                         <div class="ui-form-check mb-6" x-show="resourceType === 'DOCKER'" x-cloak>
                             <input class="ui-form-check-input" type="checkbox" id="recursive" name="recursive" value="true"
                                    th:checked="${resource.recursive}" :disabled="resourceType !== 'DOCKER'">

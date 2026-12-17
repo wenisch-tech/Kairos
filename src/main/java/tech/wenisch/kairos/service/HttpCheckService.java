@@ -115,10 +115,18 @@ public class HttpCheckService {
         try {
             URI uri = URI.create(url);
             phaseLatency = measureHttpPhases(resource, uri);
+            String method = HttpAssertions.method(resource);
+            String requestBody = resource.getRequestBody();
+            HttpRequest.BodyPublisher publisher = requestBody == null || requestBody.isEmpty()
+                    ? HttpRequest.BodyPublishers.noBody()
+                    : HttpRequest.BodyPublishers.ofString(requestBody);
+            Duration timeout = resource.getTimeoutSeconds() != null && resource.getTimeoutSeconds() > 0
+                    ? Duration.ofSeconds(resource.getTimeoutSeconds())
+                    : Duration.ofSeconds(15);
             HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                     .uri(uri)
-                    .timeout(Duration.ofSeconds(15))
-                    .GET();
+                    .timeout(timeout)
+                    .method(method, publisher);
 
             // Apply Basic Auth if a matching credential is configured for this URL
             Optional<ResourceTypeAuth> authOpt = authService.findMatchingAuth(url, "HTTP");
@@ -128,37 +136,42 @@ public class HttpCheckService {
                 requestBuilder.header("Authorization", "Basic " + encoded);
                 log.debug("Applying Basic Auth '{}' to HTTP check for {}", auth.getName(), url);
             });
+            // Configured headers win over stored auth (setHeader replaces).
+            HttpAssertions.headers(resource.getRequestHeaders())
+                    .forEach(header -> requestBuilder.setHeader(header[0], header[1]));
 
-            HttpResponse<Void> response = getHttpClient(resource.getTarget(), resource.isSkipTls())
-                    .send(requestBuilder.build(), HttpResponse.BodyHandlers.discarding());
+            HttpClient client = newClientBuilder(url, resource.isSkipTls())
+                    .connectTimeout(resource.getTimeoutSeconds() != null && resource.getTimeoutSeconds() > 0
+                            ? timeout : Duration.ofSeconds(10))
+                    .followRedirects(resource.isFollowRedirects()
+                            ? HttpClient.Redirect.NORMAL
+                            : HttpClient.Redirect.NEVER)
+                    .build();
+            boolean readBody = HttpAssertions.hasKeyword(resource) && !"HEAD".equals(method);
+            HttpResponse<?> response = readBody
+                    ? client.send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString())
+                    : client.send(requestBuilder.build(), HttpResponse.BodyHandlers.discarding());
             int statusCode = response.statusCode();
 
-            CheckResult result;
-            if (statusCode >= 200 && statusCode < 300) {
-                result = CheckResult.builder()
-                        .resource(resource)
-                        .status(CheckStatus.AVAILABLE)
-                        .checkedAt(applicationTimeService.now())
-                        .message("HTTP " + statusCode)
-                        .errorCode(String.valueOf(statusCode))
-                    .latencyMs(elapsedMillis(checkStartedNanos))
-                    .dnsResolutionMs(phaseLatency.dnsResolutionMs())
-                    .connectMs(phaseLatency.connectMs())
-                    .tlsHandshakeMs(phaseLatency.tlsHandshakeMs())
-                        .build();
-            } else {
-                result = CheckResult.builder()
-                        .resource(resource)
-                        .status(CheckStatus.NOT_AVAILABLE)
-                        .checkedAt(applicationTimeService.now())
-                        .message("HTTP " + statusCode)
-                        .errorCode(String.valueOf(statusCode))
-                    .latencyMs(elapsedMillis(checkStartedNanos))
-                    .dnsResolutionMs(phaseLatency.dnsResolutionMs())
-                    .connectMs(phaseLatency.connectMs())
-                    .tlsHandshakeMs(phaseLatency.tlsHandshakeMs())
-                        .build();
+            boolean statusOk = HttpAssertions.statusAccepted(resource.getExpectedStatusCodes(), statusCode);
+            boolean keywordOk = !statusOk
+                    || HttpAssertions.keywordSatisfied(resource, readBody ? (String) response.body() : null);
+            String message = "HTTP " + statusCode;
+            if (statusOk && !keywordOk) {
+                message += " - " + HttpAssertions.keywordFailure(resource);
             }
+
+            CheckResult result = CheckResult.builder()
+                    .resource(resource)
+                    .status(statusOk && keywordOk ? CheckStatus.AVAILABLE : CheckStatus.NOT_AVAILABLE)
+                    .checkedAt(applicationTimeService.now())
+                    .message(message)
+                    .errorCode(statusOk && !keywordOk ? "KEYWORD_MISMATCH" : String.valueOf(statusCode))
+                    .latencyMs(elapsedMillis(checkStartedNanos))
+                    .dnsResolutionMs(phaseLatency.dnsResolutionMs())
+                    .connectMs(phaseLatency.connectMs())
+                    .tlsHandshakeMs(phaseLatency.tlsHandshakeMs())
+                    .build();
             CheckResult saved = checkResultRepository.save(result);
             metricsService.recordCheckResult(saved);
             outageService.evaluate(resource);

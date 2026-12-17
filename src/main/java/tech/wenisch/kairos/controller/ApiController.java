@@ -335,6 +335,17 @@ public class ApiController {
                 .recursive(dto.isRecursive())
             .displayOrder(java.util.Optional.ofNullable(dto.getDisplayOrder()).orElse(0))
                 .active(true)
+                .checkIntervalSeconds(dto.getCheckIntervalSeconds() == null ? null
+                        : Math.max(CheckExecutorService.MIN_RESOURCE_INTERVAL_SECONDS, dto.getCheckIntervalSeconds()))
+                .timeoutSeconds(dto.getTimeoutSeconds())
+                .httpMethod(dto.getHttpMethod())
+                .expectedStatusCodes(dto.getExpectedStatusCodes())
+                .bodyKeyword(dto.getBodyKeyword())
+                .bodyKeywordRegex(dto.isBodyKeywordRegex())
+                .invertKeyword(dto.isInvertKeyword())
+                .requestHeaders(dto.getRequestHeaders())
+                .requestBody(dto.getRequestBody())
+                .followRedirects(dto.getFollowRedirects() == null || dto.getFollowRedirects())
                 .build();
         if (group != null) {
             resource.getGroups().add(group);

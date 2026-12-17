@@ -100,12 +100,18 @@ public class CheckExecutorService {
                 ExecutorService executor = resolveExecutor(typeName, parallelism);
 
                 List<MonitoredResource> resources = resourceRepository.findByResourceTypeAndActiveTrue(type);
+                int dispatched = 0;
                 for (MonitoredResource resource : resources) {
+                    // Resources with their own interval are scheduled individually below.
+                    if (resource.getCheckIntervalSeconds() != null) continue;
                     submitCheck(executor, resource, type, false);
+                    dispatched++;
                 }
-                log.debug("Dispatched checks for type {} ({} resources)", typeName, resources.size());
+                log.debug("Dispatched checks for type {} ({} resources)", typeName, dispatched);
             }
         }
+
+        dispatchResourcesWithOwnInterval(now);
 
         for (DiscoveryServiceType type : DiscoveryServiceType.values()) {
             String typeName = type.name();
@@ -126,6 +132,28 @@ public class CheckExecutorService {
                 }
                 log.debug("Dispatched discovery sync for type {} ({} services)", typeName, discoveries.size());
             }
+        }
+    }
+
+    /** Smallest per-resource interval; dispatch() only wakes every 30 s. */
+    public static final int MIN_RESOURCE_INTERVAL_SECONDS = 30;
+
+    private void dispatchResourcesWithOwnInterval(long now) {
+        for (MonitoredResource resource : resourceRepository.findByActiveTrueAndCheckIntervalSecondsNotNull()) {
+            ResourceType type = resource.getResourceType();
+            if (type == null || type == ResourceType.LITELLM_MODEL) continue;
+
+            long intervalMs = Math.max(MIN_RESOURCE_INTERVAL_SECONDS, resource.getCheckIntervalSeconds()) * 1000L;
+            String key = "RESOURCE:" + resource.getId();
+            // Tolerate the 30 s dispatch granularity so a 60 s interval does not drift to 90 s.
+            if (now - lastRunTimeMap.getOrDefault(key, 0L) < intervalMs - 1000L) continue;
+            lastRunTimeMap.put(key, now);
+
+            int parallelism = configRepository.findByTypeName(type.name())
+                    .map(ResourceTypeConfig::getParallelism)
+                    .map(value -> Math.max(1, value))
+                    .orElse(1);
+            submitCheck(resolveExecutor(type.name(), parallelism), resource, type, false);
         }
     }
 

@@ -703,8 +703,54 @@ public class AdminController {
                                  @RequestParam(name = "recursive", defaultValue = "false") boolean recursive,
                                  @RequestParam(name = "groupIds", required = false) List<Long> groupIds,
                                  @RequestParam(defaultValue = "0") int displayOrder,
+                                 @RequestParam(name = "httpMethod", required = false) String httpMethod,
+                                 @RequestParam(name = "expectedStatusCodes", required = false) String expectedStatusCodes,
+                                 @RequestParam(name = "bodyKeyword", required = false) String bodyKeyword,
+                                 @RequestParam(name = "bodyKeywordRegex", defaultValue = "false") boolean bodyKeywordRegex,
+                                 @RequestParam(name = "invertKeyword", defaultValue = "false") boolean invertKeyword,
+                                 @RequestParam(name = "requestHeaders", required = false) String requestHeaders,
+                                 @RequestParam(name = "requestBody", required = false) String requestBody,
+                                 @RequestParam(name = "followRedirects", defaultValue = "false") boolean followRedirects,
+                                 @RequestParam(name = "checkIntervalSeconds", required = false) Integer checkIntervalSeconds,
+                                 @RequestParam(name = "timeoutSeconds", required = false) Integer timeoutSeconds,
                                  RedirectAttributes redirectAttributes) {
+        if (checkIntervalSeconds != null && checkIntervalSeconds < CheckExecutorService.MIN_RESOURCE_INTERVAL_SECONDS) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Check interval must be at least "
+                    + CheckExecutorService.MIN_RESOURCE_INTERVAL_SECONDS + " seconds, or empty to use the type default.");
+            return "redirect:/admin/resources/edit/" + id;
+        }
+        if (timeoutSeconds != null && (timeoutSeconds < 1 || timeoutSeconds > 300)) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Timeout must be between 1 and 300 seconds, or empty for the default.");
+            return "redirect:/admin/resources/edit/" + id;
+        }
+        if (resourceType == ResourceType.HTTP) {
+            if (!tech.wenisch.kairos.service.HttpAssertions.isValidStatusSpec(expectedStatusCodes)) {
+                redirectAttributes.addFlashAttribute("errorMessage",
+                        "Expected status codes must be codes or ranges between 100 and 599, e.g. 200-299,301.");
+                return "redirect:/admin/resources/edit/" + id;
+            }
+            if (bodyKeywordRegex && bodyKeyword != null && !bodyKeyword.isBlank()) {
+                try {
+                    java.util.regex.Pattern.compile(bodyKeyword);
+                } catch (java.util.regex.PatternSyntaxException ex) {
+                    redirectAttributes.addFlashAttribute("errorMessage", "Invalid keyword regular expression: " + ex.getDescription());
+                    return "redirect:/admin/resources/edit/" + id;
+                }
+            }
+        }
         resourceService.findById(id).ifPresentOrElse(resource -> {
+            if (resourceType == ResourceType.HTTP) {
+                resource.setHttpMethod(blankToNull(httpMethod));
+                resource.setExpectedStatusCodes(blankToNull(expectedStatusCodes));
+                resource.setBodyKeyword(blankToNull(bodyKeyword));
+                resource.setBodyKeywordRegex(bodyKeywordRegex);
+                resource.setInvertKeyword(invertKeyword);
+                resource.setRequestHeaders(blankToNull(requestHeaders));
+                resource.setRequestBody(blankToNull(requestBody));
+                resource.setFollowRedirects(followRedirects);
+            }
+            resource.setCheckIntervalSeconds(checkIntervalSeconds);
+            resource.setTimeoutSeconds(resourceType == ResourceType.DOCKER ? null : timeoutSeconds);
             resource.setName(name == null ? "" : name.trim());
             resource.setResourceType(resourceType);
             resource.setTarget(target == null ? "" : target.trim());
@@ -1297,5 +1343,9 @@ public class AdminController {
 
     private String stringValue(Object value) {
         return value instanceof String string ? string : "";
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }

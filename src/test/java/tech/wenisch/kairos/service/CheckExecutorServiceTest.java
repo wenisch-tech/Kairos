@@ -221,4 +221,31 @@ class CheckExecutorServiceTest {
 
         verifyNoInteractions(httpCheckService, dockerCheckService, tcpCheckService, dockerRepositorySyncService, openshiftRouteSyncService, resourceStatusStreamService);
     }
+
+    @Test
+    void dispatchSchedulesResourcesWithOwnIntervalSeparatelyFromTheirType() throws Exception {
+        ResourceTypeConfig config = new ResourceTypeConfig();
+        config.setTypeName("HTTP");
+        config.setCheckIntervalMinutes(60);
+        config.setParallelism(1);
+        MonitoredResource custom = MonitoredResource.builder().id(7L).name("custom").target("http://a")
+                .active(true).resourceType(ResourceType.HTTP).checkIntervalSeconds(60).build();
+        MonitoredResource typeDefault = MonitoredResource.builder().id(8L).name("default").target("http://b")
+                .active(true).resourceType(ResourceType.HTTP).build();
+
+        when(configRepository.findByTypeName("HTTP")).thenReturn(Optional.of(config));
+        when(configRepository.findByTypeName(org.mockito.ArgumentMatchers.argThat(n -> !"HTTP".equals(n))))
+                .thenReturn(Optional.empty());
+        when(resourceRepository.findByResourceTypeAndActiveTrue(ResourceType.HTTP))
+                .thenReturn(List.of(custom, typeDefault));
+        when(resourceRepository.findByActiveTrueAndCheckIntervalSecondsNotNull()).thenReturn(List.of(custom));
+        when(httpCheckService.check(any())).thenReturn(null);
+
+        checkExecutorService.dispatch();
+        // A second pass right away must not re-run either resource: both intervals have not elapsed.
+        checkExecutorService.dispatch();
+
+        verify(httpCheckService, org.mockito.Mockito.timeout(2000).times(1)).check(custom);
+        verify(httpCheckService, org.mockito.Mockito.timeout(2000).times(1)).check(typeDefault);
+    }
 }

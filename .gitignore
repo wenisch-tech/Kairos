@@ -8,6 +8,7 @@ kairos.mv.db
 kairos.trace.db
 .idea/
 *.iml
+.agents/
 .eclipse
 .settings/
 .classpath
@@ -18,3 +19,4 @@ kairos.trace.db
 node_modules/
 playwright-report/
 test-results/
+skills-lock.json

@@ -16,4 +16,14 @@ public class ResourceDTO {
     @JsonAlias("skipTls")
     private boolean skipTls;
     private boolean recursive;
+    private Integer checkIntervalSeconds;
+    private Integer timeoutSeconds;
+    private String httpMethod;
+    private String expectedStatusCodes;
+    private String bodyKeyword;
+    private boolean bodyKeywordRegex;
+    private boolean invertKeyword;
+    private String requestHeaders;
+    private String requestBody;
+    private Boolean followRedirects;
 }

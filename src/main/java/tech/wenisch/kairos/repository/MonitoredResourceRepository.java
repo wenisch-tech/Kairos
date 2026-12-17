@@ -33,6 +33,7 @@ public interface MonitoredResourceRepository extends JpaRepository<MonitoredReso
     List<MonitoredResource> findByActiveTrue();
     List<MonitoredResource> findByResourceTypeAndActiveTrue(ResourceType resourceType);
     List<MonitoredResource> findByResourceType(ResourceType resourceType);
+    List<MonitoredResource> findByActiveTrueAndCheckIntervalSecondsNotNull();
     List<MonitoredResource> findByGroups_Id(Long groupId);
     List<MonitoredResource> findByGroups_IdAndResourceType(Long groupId, ResourceType resourceType);
 }

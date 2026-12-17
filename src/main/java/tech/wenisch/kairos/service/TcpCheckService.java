@@ -65,8 +65,11 @@ public class TcpCheckService {
         long checkStartedNanos = System.nanoTime();
         try {
             HostPort hp = parse(target);
+            int timeoutMs = resource.getTimeoutSeconds() != null && resource.getTimeoutSeconds() > 0
+                    ? resource.getTimeoutSeconds() * 1000
+                    : CONNECT_TIMEOUT_MS;
             try (Socket socket = createSocket(target)) {
-                socket.connect(new InetSocketAddress(hp.host(), hp.port()), CONNECT_TIMEOUT_MS);
+                socket.connect(new InetSocketAddress(hp.host(), hp.port()), timeoutMs);
             }
             CheckResult result = CheckResult.builder()
                     .resource(resource)

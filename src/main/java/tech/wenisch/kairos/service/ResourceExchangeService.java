@@ -94,6 +94,16 @@ public class ResourceExchangeService {
             resource.setSkipTls(readBoolean(node, false, "skipTLS", "skipTls"));
             resource.setRecursive(readBoolean(node, false, "recursive"));
             resource.setActive(readBoolean(node, "active", true));
+            resource.setCheckIntervalSeconds(readInt(node, "checkIntervalSeconds").orElse(null));
+            resource.setTimeoutSeconds(readInt(node, "timeoutSeconds").orElse(null));
+            resource.setHttpMethod(firstText(node, "httpMethod"));
+            resource.setExpectedStatusCodes(firstText(node, "expectedStatusCodes"));
+            resource.setBodyKeyword(firstText(node, "bodyKeyword"));
+            resource.setBodyKeywordRegex(readBoolean(node, false, "bodyKeywordRegex"));
+            resource.setInvertKeyword(readBoolean(node, false, "invertKeyword"));
+            resource.setRequestHeaders(firstText(node, "requestHeaders"));
+            resource.setRequestBody(firstText(node, "requestBody"));
+            resource.setFollowRedirects(readBoolean(node, true, "followRedirects"));
             resource.setDisplayOrder(readInt(node, "displayOrder", "order").orElse(0));
 
             String groupName = firstText(node, "groupName", "group");
@@ -128,11 +138,39 @@ public class ResourceExchangeService {
         node.put("skipTLS", resource.isSkipTls());
         node.put("recursive", resource.isRecursive());
         node.put("active", resource.isActive());
+        if (resource.getCheckIntervalSeconds() != null) {
+            node.put("checkIntervalSeconds", resource.getCheckIntervalSeconds());
+        }
+        if (resource.getTimeoutSeconds() != null) {
+            node.put("timeoutSeconds", resource.getTimeoutSeconds());
+        }
+        if (resource.getResourceType() == ResourceType.HTTP) {
+            putIfPresent(node, "httpMethod", resource.getHttpMethod());
+            putIfPresent(node, "expectedStatusCodes", resource.getExpectedStatusCodes());
+            putIfPresent(node, "bodyKeyword", resource.getBodyKeyword());
+            if (resource.isBodyKeywordRegex()) {
+                node.put("bodyKeywordRegex", true);
+            }
+            if (resource.isInvertKeyword()) {
+                node.put("invertKeyword", true);
+            }
+            putIfPresent(node, "requestHeaders", resource.getRequestHeaders());
+            putIfPresent(node, "requestBody", resource.getRequestBody());
+            if (!resource.isFollowRedirects()) {
+                node.put("followRedirects", false);
+            }
+        }
         node.put("displayOrder", resource.getDisplayOrder());
         node.put("groupName", resource.getGroups().isEmpty() ? null
                 : resource.getGroups().iterator().next().getName());
         node.put("createdAt", resource.getCreatedAt() != null ? resource.getCreatedAt().toString() : null);
         return node;
+    }
+
+    private static void putIfPresent(Map<String, Object> node, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            node.put(key, value);
+        }
     }
 
     private JsonNode extractResourcesNode(JsonNode root) {
