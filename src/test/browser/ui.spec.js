@@ -52,7 +52,7 @@ test('public navigation, filters, views, ranges, and persistent theme', async ({
   page.on('pageerror', error => errors.push(error.message));
   await navigate(page, '/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.getByRole('heading', { name:'Service status' })).toBeVisible();
+  await expect(page.locator('h1[data-role="board-title"]')).toBeVisible();
   await expect(page.locator('[data-role="snapshot-total"]')).toHaveText('3');
   await page.getByRole('button', { name:'Cards', exact:true }).click();
   await expect(page.locator('.resource-card:visible')).toHaveCount(3);
@@ -98,7 +98,7 @@ test('landing layout keeps its compact cards, full-width header, and anchored fo
   ]);
   expect(credit.x).toBeGreaterThan(embed.x + embed.width);
 
-  await page.locator('.dashboard-shell > :not(.dashboard-hero):not(.landing-footer-meta)').evaluateAll(elements => {
+  await page.locator('.dashboard-shell > :not(.landing-footer-meta)').evaluateAll(elements => {
     for (const element of elements) element.style.display = 'none';
   });
   const anchoredFooter = await footer.boundingBox();
@@ -107,8 +107,8 @@ test('landing layout keeps its compact cards, full-width header, and anchored fo
   await page.setViewportSize({ width:834, height:1000 });
   await navigate(page, '/');
   const [hero, controls] = await Promise.all([
-    page.locator('.dashboard-hero').boundingBox(),
-    page.locator('.dashboard-meta').boundingBox()
+    page.locator('.board-summary').boundingBox(),
+    page.locator('.board-toolbar').boundingBox()
   ]);
   expect(Math.abs(hero.width - controls.width)).toBeLessThanOrEqual(1);
 });

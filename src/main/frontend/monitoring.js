@@ -316,6 +316,7 @@ function initializeViewModeSwitcher() {
             }
         });
 
+        document.body.setAttribute('data-view-mode', normalizedMode);
         // Save preference
         try { localStorage.setItem(storageKey, normalizedMode); } catch {}
         window.dispatchEvent(new CustomEvent('kairos:viewmodechange', {
@@ -1248,6 +1249,23 @@ function applyResourceStatusFilter() {
         container.hidden = !matches;
     });
 
+    const emptyNote = document.querySelector('[data-role="filter-empty"]');
+    if (emptyNote) {
+        emptyNote.hidden = document.querySelector('[data-resource-id][data-group-id]:not([hidden])') !== null;
+        const resetButton = emptyNote.querySelector('[data-role="filter-reset"]');
+        if (resetButton && !resetButton.dataset.bound) {
+            resetButton.dataset.bound = 'true';
+            resetButton.addEventListener('click', function() {
+                const input = document.querySelector('[data-role="resource-name-filter"]');
+                if (input) { input.value = ''; }
+                activeResourceNameFilter = '';
+                activeResourceStatusFilter = 'all';
+                updateSnapshotFilterUi();
+                applyResourceStatusFilter();
+            });
+        }
+    }
+
     const visibleRowGroupIds = new Set();
     document.querySelectorAll('.resource-row[data-group-id]:not([hidden])').forEach(function(row) {
         const groupId = row.getAttribute('data-group-id');
@@ -1400,6 +1418,9 @@ function applyResourceUpdateToContainer(container, update) {
         updateTimeline(container, update.timelineBlocks);
     }
     updateUptime(container, update.uptimePercentage);
+    if (normalizedStatus === 'unknown') {
+        container.querySelectorAll('.resource-uptime').forEach(function(el) { el.textContent = 'No data'; });
+    }
     updateOutageBadge(container, update.activeOutageSince || null);
     if (!isGroupsViewActive()) {
         updateLatencyLabel(container, update.timelineBlocks);
@@ -1623,7 +1644,7 @@ function updateCardStatus(row, status) {
     card.classList.add('status-' + normalized);
     var stateLabel = row.querySelector('[data-role="card-status"]');
     if (stateLabel) {
-        stateLabel.textContent = normalized;
+        stateLabel.textContent = normalized === 'available' ? 'Up' : (normalized === 'not-available' ? 'Down' : 'Unknown');
     }
 }
 
@@ -1661,6 +1682,57 @@ function updateSnapshotCounts() {
 
     el = document.querySelector('[data-role="snapshot-total"]');
     if (el) { el.textContent = String(statusesByResourceId.size); }
+
+    updateBoardSummary(statusesByResourceId, available, down, unknown);
+}
+
+function updateBoardSummary(statusesByResourceId, available, down, unknown) {
+    const board = document.querySelector('[data-role="board-summary"]');
+    if (!board) { return; }
+    const total = statusesByResourceId.size;
+    const title = board.querySelector('[data-role="board-title"]');
+    const sub = board.querySelector('[data-role="board-sub"]');
+    if (!title || !sub) { return; }
+
+    let state = 'unknown';
+    let headline;
+    sub.textContent = '';
+    if (total === 0) {
+        headline = 'No services monitored yet';
+    } else if (down > 0) {
+        state = 'not-available';
+        headline = down === total ? 'All services are down'
+            : (down === 1 ? '1 service is down' : down + ' services are down');
+        const names = [];
+        statusesByResourceId.forEach(function(status, id) {
+            if (status !== 'not-available') { return; }
+            const container = document.querySelector('[data-resource-id="' + id + '"][data-group-id]');
+            const link = container ? container.querySelector('a.font-semibold, a.ui-card-title') : null;
+            if (link) { names.push(link); }
+        });
+        names.slice(0, 4).forEach(function(link, index) {
+            if (index > 0) { sub.appendChild(document.createTextNode(', ')); }
+            const a = document.createElement('a');
+            a.href = link.getAttribute('href');
+            a.textContent = link.textContent.trim();
+            sub.appendChild(a);
+        });
+        if (names.length > 4) { sub.appendChild(document.createTextNode(' and ' + (names.length - 4) + ' more')); }
+        if (unknown > 0) { sub.appendChild(document.createTextNode(' \u00b7 ' + unknown + ' unknown')); }
+    } else if (available === total) {
+        state = 'available';
+        headline = total === 1 ? 'The service is operational' : 'All services are operational';
+        sub.textContent = total + (total === 1 ? ' service checked' : ' services checked') + ', no outages right now.';
+    } else if (available === 0) {
+        headline = 'Status is not known yet';
+        sub.textContent = 'No check results have arrived for these services.';
+    } else {
+        state = 'available';
+        headline = 'No outages right now';
+        sub.textContent = available + ' up \u00b7 ' + unknown + ' without a recent result.';
+    }
+    title.textContent = headline;
+    board.setAttribute('data-state', state);
 }
 
 function updateUptime(row, uptimePercentage) {
@@ -2060,6 +2132,10 @@ function updateGroupCounterBadge(groupId, status, value) {
     const badges = document.querySelectorAll(selector);
     badges.forEach(function(badge) {
         badge.textContent = String(value);
+        const chip = badge.closest('.count-chip');
+        if (chip) {
+            chip.classList.toggle('is-zero', Number(value) === 0);
+        }
     });
 }
 
@@ -2080,6 +2156,15 @@ function updateGroupIndicator(groupId, counts) {
         indicator.classList.remove('status-available', 'status-not-available', 'status-unknown');
         indicator.classList.add('status-' + overallStatus);
     });
+
+    const total = counts.available + counts['not-available'] + counts.unknown;
+    if (total > 0) {
+        document.querySelectorAll('.group-header-only-item[data-group-id="' + groupId + '"]').forEach(function(tile) {
+            tile.style.setProperty('--up', String(counts.available / total * 100));
+            tile.style.setProperty('--down', String(counts['not-available'] / total * 100));
+            tile.setAttribute('data-state', overallStatus);
+        });
+    }
 }
 
 function getStatusFromDot(dot) {
