@@ -1452,6 +1452,15 @@ function updateStatusDot(row, status) {
     dot.classList.add('status-' + normalizeStatus(status));
     dot.setAttribute('role', 'img');
     dot.setAttribute('aria-label', 'Status: ' + normalizeStatus(status).replaceAll('-', ' '));
+    const panel = row.querySelector('[data-role="status-panel"]');
+    if (panel && panel.dataset.maintenance !== 'true') {
+        const st = normalizeStatus(status);
+        panel.dataset.state = st;
+        const label = panel.querySelector('[data-role="status-label"]');
+        if (label) {
+            label.textContent = st === 'available' ? 'Operational' : (st === 'not-available' ? 'Down' : 'Unknown');
+        }
+    }
 }
 
 function updateTimeline(row, timelineBlocks) {

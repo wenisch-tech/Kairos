@@ -178,7 +178,7 @@ class ResourceDetailIntegrationTest {
         mockMvc.perform(get("/resources/{id}", resource.getId()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("detail"))
-                .andExpect(content().string(containsString("Active Outage")))
+                .andExpect(content().string(containsString("Down for")))
                 .andExpect(content().string(containsString("data-outage-start=")));
     }
 }

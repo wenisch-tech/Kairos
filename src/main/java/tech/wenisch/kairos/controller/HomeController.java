@@ -456,6 +456,8 @@ public class HomeController {
                     availabilityPercentageScale
                 );
 
+            model.addAttribute("facts", buildDetailFacts(resource, currentStatus, fullHistory, allOutages,
+                    activeOutage.orElse(null), availabilityPercentageScale));
             addCertificate(model, resource, authentication);
             addFaviconVersions(model, authentication);
             model.addAttribute("vm", viewModel);
@@ -887,6 +889,82 @@ public class HomeController {
                 + activeOutageCount + " active, " + resolvedOutageCount + " resolved), with the longest lasting about "
                 + longestOutageMinutes + " minutes. "
                 + outageText;
+    }
+
+    /** Structured facts for the detail page header and "at a glance" block (formatted for display). */
+    private Map<String, Object> buildDetailFacts(MonitoredResource resource,
+                                                 String currentStatus,
+                                                 List<CheckResult> fullHistory,
+                                                 List<Outage> allOutages,
+                                                 Outage activeOutage,
+                                                 int availabilityPercentageScale) {
+        LocalDateTime now = applicationTimeService.now();
+        Map<String, Object> facts = new java.util.LinkedHashMap<>();
+
+        CheckResult last = fullHistory.stream()
+                .filter(result -> result.getCheckedAt() != null)
+                .max(Comparator.comparing(CheckResult::getCheckedAt))
+                .orElse(null);
+        facts.put("hasLastCheck", last != null);
+        if (last != null) {
+            facts.put("lastCheckAt", applicationTimeService.format(last.getCheckedAt(), "yyyy-MM-dd HH:mm:ss"));
+            facts.put("lastCheckIso", applicationTimeService.formatIsoUtc(last.getCheckedAt()));
+            facts.put("lastCheckAgo", formatDuration(last.getCheckedAt(), now));
+            facts.put("lastCheckMessage", last.getMessage());
+            facts.put("lastCheckCode", last.getErrorCode());
+            facts.put("latestLatencyMs", last.getLatencyMs() != null && last.getLatencyMs() >= 0 ? last.getLatencyMs() : null);
+        }
+        boolean maintenance = last != null && "MAINTENANCE".equals(last.getErrorCode());
+        facts.put("maintenance", maintenance);
+
+        List<Long> latencies = fullHistory.stream()
+                .map(CheckResult::getLatencyMs)
+                .filter(latency -> latency != null && latency >= 0)
+                .sorted()
+                .toList();
+        if (!latencies.isEmpty()) {
+            facts.put("avgLatencyMs", Math.round(latencies.stream().mapToLong(Long::longValue).average().orElse(0.0)));
+            int index = Math.min(latencies.size() - 1, Math.max(0, (int) Math.ceil(0.95 * latencies.size()) - 1));
+            facts.put("p95LatencyMs", latencies.get(index));
+        }
+
+        long evaluated = fullHistory.stream().filter(r -> r.getStatus() != CheckStatus.UNKNOWN).count();
+        long available = fullHistory.stream().filter(r -> r.getStatus() == CheckStatus.AVAILABLE).count();
+        facts.put("totalChecks", fullHistory.size());
+        if (evaluated > 0) {
+            facts.put("lifetimeAvailability", availabilityFormattingService.formatPercentage(
+                    ((double) available / (double) evaluated) * 100.0, availabilityPercentageScale));
+        }
+
+        facts.put("incidentCount", allOutages.size());
+        long longestMinutes = allOutages.stream()
+                .mapToLong(o -> Math.max(0L, Duration.between(o.getStartDate(), o.getEndDate() != null ? o.getEndDate() : now).toMinutes()))
+                .max().orElse(0L);
+        if (longestMinutes > 0) {
+            facts.put("longestOutage", formatDuration(now.minusMinutes(longestMinutes), now));
+        }
+        if (resource.getCreatedAt() != null) {
+            facts.put("monitoredSince", applicationTimeService.format(resource.getCreatedAt(), "yyyy-MM-dd"));
+            facts.put("monitoredFor", formatDuration(resource.getCreatedAt(), now));
+        }
+
+        // How long the resource has been healthy: since the last outage ended, else since monitoring began.
+        if (activeOutage == null && "available".equals(normalizeStatusLabel(currentStatus)) && !maintenance) {
+            LocalDateTime lastEnd = allOutages.stream()
+                    .map(Outage::getEndDate)
+                    .filter(java.util.Objects::nonNull)
+                    .max(LocalDateTime::compareTo)
+                    .orElse(null);
+            if (lastEnd != null) {
+                facts.put("healthySince", applicationTimeService.format(lastEnd, "yyyy-MM-dd HH:mm"));
+                facts.put("healthyFor", formatDuration(lastEnd, now));
+            } else if (resource.getCreatedAt() != null) {
+                facts.put("healthySince", applicationTimeService.format(resource.getCreatedAt(), "yyyy-MM-dd HH:mm"));
+                facts.put("healthyFor", formatDuration(resource.getCreatedAt(), now));
+                facts.put("neverDown", true);
+            }
+        }
+        return facts;
     }
 
     private String normalizeStatusLabel(String status) {
