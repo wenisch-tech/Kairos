@@ -94,6 +94,8 @@ public class ResourceExchangeService {
             resource.setSkipTls(readBoolean(node, false, "skipTLS", "skipTls"));
             resource.setRecursive(readBoolean(node, false, "recursive"));
             resource.setActive(readBoolean(node, "active", true));
+            resource.setOutageThreshold(readInt(node, "outageThreshold").orElse(null));
+            resource.setRecoveryThreshold(readInt(node, "recoveryThreshold").orElse(null));
             resource.setCheckIntervalSeconds(readInt(node, "checkIntervalSeconds").orElse(null));
             resource.setTimeoutSeconds(readInt(node, "timeoutSeconds").orElse(null));
             resource.setDnsRecordType(firstText(node, "dnsRecordType"));
@@ -146,6 +148,12 @@ public class ResourceExchangeService {
         node.put("skipTLS", resource.isSkipTls());
         node.put("recursive", resource.isRecursive());
         node.put("active", resource.isActive());
+        if (resource.getOutageThreshold() != null) {
+            node.put("outageThreshold", resource.getOutageThreshold());
+        }
+        if (resource.getRecoveryThreshold() != null) {
+            node.put("recoveryThreshold", resource.getRecoveryThreshold());
+        }
         if (resource.getCheckIntervalSeconds() != null) {
             node.put("checkIntervalSeconds", resource.getCheckIntervalSeconds());
         }

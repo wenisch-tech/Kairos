@@ -63,6 +63,25 @@ public class NotificationProvider {
     @Column(length = 255)
     private String mattermostUsername;
 
+    // Slack / Microsoft Teams fields
+    @Column(length = 2048)
+    private String slackWebhookUrl;
+
+    /** Power Automate "When a Teams webhook request is received" URL; receives an Adaptive Card. */
+    @Column(length = 2048)
+    private String teamsWebhookUrl;
+
+    // Telegram fields
+    @Column(length = 255)
+    private String telegramBotToken;
+
+    @Column(length = 255)
+    private String telegramChatId;
+
+    // PagerDuty field (Events API v2 integration key)
+    @Column(length = 255)
+    private String pagerdutyRoutingKey;
+
     // Applies to all HTTP-based providers (webhook, Discord, Mattermost, GitLab)
     @Builder.Default
     private Boolean ignoreTls = false;

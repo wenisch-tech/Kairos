@@ -19,6 +19,7 @@ public class NotificationProviderService {
     private final NotificationProviderRepository notificationProviderRepository;
     private final NotificationPolicyRepository notificationPolicyRepository;
     private final NotificationDispatchService notificationDispatchService;
+    private final tech.wenisch.kairos.repository.OutageNotificationLogRepository outageNotificationLogRepository;
 
     public List<NotificationProvider> findAll() {
         return notificationProviderRepository.findAll();
@@ -35,6 +36,8 @@ public class NotificationProviderService {
     @Transactional
     public void delete(Long id) {
         notificationProviderRepository.findById(id).ifPresent(provider -> {
+            notificationPolicyRepository.findAllByProvider(provider)
+                    .forEach(policy -> outageNotificationLogRepository.deleteByPolicyId(policy.getId()));
             notificationPolicyRepository.deleteByProvider(provider);
             notificationProviderRepository.delete(provider);
             log.info("Deleted notification provider '{}' (id={}) and all associated policies", provider.getName(), id);

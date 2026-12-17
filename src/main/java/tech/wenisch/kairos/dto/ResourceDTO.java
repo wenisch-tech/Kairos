@@ -16,6 +16,8 @@ public class ResourceDTO {
     @JsonAlias("skipTls")
     private boolean skipTls;
     private boolean recursive;
+    private Integer outageThreshold;
+    private Integer recoveryThreshold;
     private Integer checkIntervalSeconds;
     private Integer timeoutSeconds;
     private String dnsRecordType;

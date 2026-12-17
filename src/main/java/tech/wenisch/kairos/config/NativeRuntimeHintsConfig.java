@@ -45,6 +45,9 @@ import tech.wenisch.kairos.entity.NotificationScopeType;
 import tech.wenisch.kairos.entity.ResourceCertificate;
 import tech.wenisch.kairos.entity.ResourceFavicon;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.MaintenanceRecurrence;
+import tech.wenisch.kairos.entity.MaintenanceWindow;
+import tech.wenisch.kairos.entity.OutageNotificationLog;
 import tech.wenisch.kairos.entity.OutageNotificationRef;
 import tech.wenisch.kairos.entity.ProxyMode;
 import tech.wenisch.kairos.entity.ProxySettings;
@@ -103,6 +106,8 @@ public class NativeRuntimeHintsConfig {
                 DiscoveryServiceType.class,
                 EmbedAllowedOrigin.class,
                 EmbedPolicy.class,
+                MaintenanceRecurrence.class,
+                MaintenanceWindow.class,
                 MonitoredResource.class,
                 NotificationEvent.class,
                 NotificationPolicy.class,
@@ -110,6 +115,7 @@ public class NativeRuntimeHintsConfig {
                 NotificationProviderType.class,
                 NotificationScopeType.class,
                 Outage.class,
+                OutageNotificationLog.class,
                 OutageNotificationRef.class,
                 ResourceCertificate.class,
                 ResourceFavicon.class,

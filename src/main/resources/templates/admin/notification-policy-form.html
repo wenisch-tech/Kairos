@@ -85,6 +85,43 @@
                         </div>
 
                         <div class="mb-6">
+                            <label class="ui-form-label font-semibold" for="startDelaySeconds">Wait before reporting an outage (seconds)</label>
+                            <input type="number" class="ui-form-control" id="startDelaySeconds" name="startDelaySeconds"
+                                   min="0" max="86400" step="1" th:value="${policy.startDelaySeconds}" style="max-width: 12rem;">
+                            <div class="ui-form-text">
+                                Stops flapping resources from flooding you: an outage is reported only once it has lasted this long.
+                                If the resource recovers sooner, neither message is sent. 0 reports immediately.
+                            </div>
+                        </div>
+
+                        <div class="mb-6" x-data="{ quiet: false }" x-init="quiet = $refs.quiet.checked">
+                            <label class="ui-form-label font-semibold">Quiet hours</label>
+                            <div class="ui-form-check">
+                                <input class="ui-form-check-input" type="checkbox" id="quietHoursEnabled" name="quietHoursEnabled" value="true"
+                                       x-ref="quiet" x-on:change="quiet = $event.target.checked"
+                                       th:checked="${policy.quietHoursEnabled}">
+                                <label class="ui-form-check-label" for="quietHoursEnabled">Hold outage notifications back during this period</label>
+                            </div>
+                            <div class="flex gap-4 mt-2" x-show="quiet" x-cloak>
+                                <div>
+                                    <label class="ui-form-label" for="quietStart">From</label>
+                                    <input type="time" class="ui-form-control" id="quietStart" name="quietStart"
+                                           th:value="${policy.quietStart}" :disabled="!quiet">
+                                </div>
+                                <div>
+                                    <label class="ui-form-label" for="quietEnd">Until</label>
+                                    <input type="time" class="ui-form-control" id="quietEnd" name="quietEnd"
+                                           th:value="${policy.quietEnd}" :disabled="!quiet">
+                                </div>
+                            </div>
+                            <div class="ui-form-text">
+                                Times are in <strong th:text="${@kairosTime.timeZoneLabel()}">UTC</strong> and may span midnight (22:00 to 07:00).
+                                An outage that starts in this period is reported when it ends, if it is still ongoing.
+                                A recovery is always sent for an outage that was reported. Certificate warnings are not affected.
+                            </div>
+                        </div>
+
+                        <div class="mb-6">
                             <label class="ui-form-label font-semibold">Scope</label>
                             <div class="mb-2">
                                 <div class="ui-form-check ui-form-check-inline">

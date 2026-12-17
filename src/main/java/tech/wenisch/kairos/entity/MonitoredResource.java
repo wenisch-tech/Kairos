@@ -43,6 +43,12 @@ public class MonitoredResource {
     /** Overrides the request/connect timeout (HTTP and TCP checks). Null uses the default. */
     private Integer timeoutSeconds;
 
+    /** Consecutive failed checks before an outage opens. Null uses the setting of the resource type. */
+    private Integer outageThreshold;
+
+    /** Consecutive successful checks before an outage closes. Null uses the setting of the resource type. */
+    private Integer recoveryThreshold;
+
     // --- DNS check options ---
 
     /** A, AAAA or ANY (default). */

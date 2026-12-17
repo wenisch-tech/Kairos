@@ -26,6 +26,7 @@ public class NotificationPolicyService {
     private final NotificationProviderRepository notificationProviderRepository;
     private final ResourceGroupRepository resourceGroupRepository;
     private final MonitoredResourceRepository monitoredResourceRepository;
+    private final tech.wenisch.kairos.repository.OutageNotificationLogRepository outageNotificationLogRepository;
 
     public List<NotificationPolicy> findAll() {
         return notificationPolicyRepository.findAll();
@@ -58,7 +59,9 @@ public class NotificationPolicyService {
         return notificationPolicyRepository.save(policy);
     }
 
+    @Transactional
     public void delete(Long id) {
+        outageNotificationLogRepository.deleteByPolicyId(id);
         notificationPolicyRepository.deleteById(id);
     }
 }

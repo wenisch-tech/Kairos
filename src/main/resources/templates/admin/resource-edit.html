@@ -82,6 +82,22 @@
                             <div class="ui-form-text">Minimum 30. Leave empty to use the interval of the resource type.</div>
                         </div>
 
+                        <div class="ui-grid gap-4 mb-4">
+                            <div class="md:col-span-6">
+                                <label class="ui-form-label" for="outageThreshold">Failed checks before an outage</label>
+                                <input type="number" class="ui-form-control" id="outageThreshold" name="outageThreshold"
+                                       min="1" max="100" step="1" placeholder="Resource type default" th:value="${resource.outageThreshold}">
+                            </div>
+                            <div class="md:col-span-6">
+                                <label class="ui-form-label" for="recoveryThreshold">Successful checks before recovery</label>
+                                <input type="number" class="ui-form-control" id="recoveryThreshold" name="recoveryThreshold"
+                                       min="1" max="100" step="1" placeholder="Resource type default" th:value="${resource.recoveryThreshold}">
+                            </div>
+                            <div class="ui-form-text md:col-span-12">
+                                Consecutive checks needed to open or close an outage for this resource. Empty uses the setting of the resource type.
+                            </div>
+                        </div>
+
                         <div class="mb-4" x-show="['HTTP','TCP','PING','DNS'].includes(resourceType)" x-cloak>
                             <label class="ui-form-label" for="timeoutSeconds">Timeout (seconds)</label>
                             <input type="number" class="ui-form-control" id="timeoutSeconds" name="timeoutSeconds"

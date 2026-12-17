@@ -335,6 +335,8 @@ public class ApiController {
                 .recursive(dto.isRecursive())
             .displayOrder(java.util.Optional.ofNullable(dto.getDisplayOrder()).orElse(0))
                 .active(true)
+                .outageThreshold(dto.getOutageThreshold())
+                .recoveryThreshold(dto.getRecoveryThreshold())
                 .checkIntervalSeconds(dto.getCheckIntervalSeconds() == null ? null
                         : Math.max(CheckExecutorService.MIN_RESOURCE_INTERVAL_SECONDS, dto.getCheckIntervalSeconds()))
                 .timeoutSeconds(dto.getTimeoutSeconds())

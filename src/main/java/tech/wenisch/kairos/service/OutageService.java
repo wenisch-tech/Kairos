@@ -50,8 +50,10 @@ public class OutageService {
             return;
         }
 
-        int outageThreshold = Math.max(1, config.getOutageThreshold());
-        int recoveryThreshold = Math.max(1, config.getRecoveryThreshold());
+        int outageThreshold = Math.max(1, resource.getOutageThreshold() != null
+                ? resource.getOutageThreshold() : config.getOutageThreshold());
+        int recoveryThreshold = Math.max(1, resource.getRecoveryThreshold() != null
+                ? resource.getRecoveryThreshold() : config.getRecoveryThreshold());
 
         Optional<Outage> activeOutage = resolveActiveOutage(resource);
 

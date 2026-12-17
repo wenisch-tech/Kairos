@@ -715,6 +715,8 @@ public class AdminController {
                                  @RequestParam(name = "requestHeaders", required = false) String requestHeaders,
                                  @RequestParam(name = "requestBody", required = false) String requestBody,
                                  @RequestParam(name = "followRedirects", defaultValue = "false") boolean followRedirects,
+                                 @RequestParam(name = "outageThreshold", required = false) Integer outageThreshold,
+                                 @RequestParam(name = "recoveryThreshold", required = false) Integer recoveryThreshold,
                                  @RequestParam(name = "dnsRecordType", required = false) String dnsRecordType,
                                  @RequestParam(name = "dnsExpectedValue", required = false) String dnsExpectedValue,
                                  @RequestParam(name = "heartbeatIntervalSeconds", required = false) Integer heartbeatIntervalSeconds,
@@ -746,6 +748,11 @@ public class AdminController {
                 }
             }
         }
+        if ((outageThreshold != null && (outageThreshold < 1 || outageThreshold > 100))
+                || (recoveryThreshold != null && (recoveryThreshold < 1 || recoveryThreshold > 100))) {
+            redirectAttributes.addFlashAttribute("errorMessage", "Failure and recovery thresholds must be between 1 and 100, or empty for the type default.");
+            return "redirect:/admin/resources/edit/" + id;
+        }
         if ((heartbeatIntervalSeconds != null && heartbeatIntervalSeconds < 1)
                 || (heartbeatGraceSeconds != null && heartbeatGraceSeconds < 0)) {
             redirectAttributes.addFlashAttribute("errorMessage", "Heartbeat interval must be at least 1 second and grace cannot be negative.");
@@ -770,6 +777,8 @@ public class AdminController {
                 resource.setRequestBody(blankToNull(requestBody));
                 resource.setFollowRedirects(followRedirects);
             }
+            resource.setOutageThreshold(outageThreshold);
+            resource.setRecoveryThreshold(recoveryThreshold);
             resource.setCheckIntervalSeconds(checkIntervalSeconds);
             resource.setTimeoutSeconds(resourceType == ResourceType.DOCKER ? null : timeoutSeconds);
             resource.setName(name == null ? "" : name.trim());

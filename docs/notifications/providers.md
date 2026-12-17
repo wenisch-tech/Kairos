@@ -88,9 +88,51 @@ The waiting times can be changed with `KAIROS_NOTIFICATIONS_GROUP_WAIT` and `KAI
 
 ---
 
+## Slack
+
+Posts a colored attachment through a Slack [incoming webhook](https://api.slack.com/messaging/webhooks).
+
+| Field | Description |
+|---|---|
+| **Incoming Webhook URL** | e.g. `https://hooks.slack.com/services/T000/B000/XXXX`. The webhook decides the channel. |
+
+---
+
+## Microsoft Teams
+
+Sends an Adaptive Card to a **Power Automate workflow** (the successor of the retired Office 365 connector webhooks).
+
+1. In Teams open the channel → **Workflows** → use the template **Post to a channel when a webhook request is received**.
+2. Copy the generated URL into **Workflow URL**.
+
+---
+
+## Telegram
+
+Sends a message through the Telegram Bot API.
+
+| Field | Description |
+|---|---|
+| **Bot token** | Create a bot with @BotFather and copy its token. |
+| **Chat ID** | The numeric id of a chat, group or channel (for example `-1001234567890`), or `@channelname` for a public channel. The bot must be a member. |
+
+The token is never written to the log. Error messages show `<bot token>` instead.
+
+---
+
+## PagerDuty
+
+Uses the Events API v2 with an **integration key** from a PagerDuty service integration.
+
+- An outage **triggers** an incident (severity `error`). The recovery **resolves** it. Both use one deduplication key per resource, so repeated outages of the same resource update one incident at a time.
+- The **test** button triggers and immediately resolves a test incident.
+- Certificate expiry warnings open an incident with severity `warning` that you resolve in PagerDuty.
+
+---
+
 ## Ignoring TLS errors
 
-Webhook, Discord, Mattermost and GitLab providers have an **Ignore TLS certificate and hostname errors** option for self-signed or internal endpoints. It is enabled by default for new providers. Independently of that option, TLS errors are also ignored when the resource that triggered the notification has **Ignore TLS** (`skipTLS`) enabled.
+Webhook, Discord, Mattermost, Slack, Teams, Telegram, PagerDuty and GitLab providers have an **Ignore TLS certificate and hostname errors** option for self-signed or internal endpoints. It is enabled by default for new providers. Independently of that option, TLS errors are also ignored when the resource that triggered the notification has **Ignore TLS** (`skipTLS`) enabled.
 
 !!! warning
     Ignoring TLS errors disables certificate and hostname verification, so the connection can be intercepted. Use it only for trusted networks.

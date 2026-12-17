@@ -83,6 +83,11 @@ public class NotificationAdminController {
             @RequestParam(required = false) String mattermostWebhookUrl,
             @RequestParam(required = false) String mattermostChannel,
             @RequestParam(required = false) String mattermostUsername,
+            @RequestParam(required = false) String slackWebhookUrl,
+            @RequestParam(required = false) String teamsWebhookUrl,
+            @RequestParam(required = false) String telegramBotToken,
+            @RequestParam(required = false) String telegramChatId,
+            @RequestParam(required = false) String pagerdutyRoutingKey,
             @RequestParam(defaultValue = "false") boolean ignoreTls,
             RedirectAttributes redirectAttributes) {
         NotificationProvider provider = NotificationProvider.builder()
@@ -104,6 +109,11 @@ public class NotificationAdminController {
                 .mattermostWebhookUrl(nullIfBlank(mattermostWebhookUrl))
                 .mattermostChannel(nullIfBlank(mattermostChannel))
                 .mattermostUsername(nullIfBlank(mattermostUsername))
+                .slackWebhookUrl(nullIfBlank(slackWebhookUrl))
+                .teamsWebhookUrl(nullIfBlank(teamsWebhookUrl))
+                .telegramBotToken(nullIfBlank(telegramBotToken))
+                .telegramChatId(nullIfBlank(telegramChatId))
+                .pagerdutyRoutingKey(nullIfBlank(pagerdutyRoutingKey))
                 .ignoreTls(ignoreTls)
                 .build();
         notificationProviderService.save(provider);
@@ -145,6 +155,11 @@ public class NotificationAdminController {
             @RequestParam(required = false) String mattermostWebhookUrl,
             @RequestParam(required = false) String mattermostChannel,
             @RequestParam(required = false) String mattermostUsername,
+            @RequestParam(required = false) String slackWebhookUrl,
+            @RequestParam(required = false) String teamsWebhookUrl,
+            @RequestParam(required = false) String telegramBotToken,
+            @RequestParam(required = false) String telegramChatId,
+            @RequestParam(required = false) String pagerdutyRoutingKey,
             @RequestParam(defaultValue = "false") boolean ignoreTls,
             RedirectAttributes redirectAttributes) {
         notificationProviderService.findById(id).ifPresent(provider -> {
@@ -166,6 +181,11 @@ public class NotificationAdminController {
             provider.setMattermostWebhookUrl(nullIfBlank(mattermostWebhookUrl));
             provider.setMattermostChannel(nullIfBlank(mattermostChannel));
             provider.setMattermostUsername(nullIfBlank(mattermostUsername));
+            provider.setSlackWebhookUrl(nullIfBlank(slackWebhookUrl));
+            provider.setTeamsWebhookUrl(nullIfBlank(teamsWebhookUrl));
+            provider.setTelegramBotToken(nullIfBlank(telegramBotToken));
+            provider.setTelegramChatId(nullIfBlank(telegramChatId));
+            provider.setPagerdutyRoutingKey(nullIfBlank(pagerdutyRoutingKey));
             provider.setIgnoreTls(ignoreTls);
             notificationProviderService.save(provider);
         });
@@ -218,6 +238,10 @@ public class NotificationAdminController {
             @RequestParam(defaultValue = "false") boolean notifyOnOutageEnded,
             @RequestParam(defaultValue = "false") boolean notifyOnCertificateExpiring,
             @RequestParam(defaultValue = "ALL") NotificationScopeType scopeType,
+            @RequestParam(defaultValue = "0") int startDelaySeconds,
+            @RequestParam(defaultValue = "false") boolean quietHoursEnabled,
+            @RequestParam(required = false) String quietStart,
+            @RequestParam(required = false) String quietEnd,
             @RequestParam(value = "scopedGroupIds", required = false) List<Long> scopedGroupIds,
             @RequestParam(value = "scopedResourceIds", required = false) List<Long> scopedResourceIds,
             RedirectAttributes redirectAttributes) {
@@ -228,6 +252,11 @@ public class NotificationAdminController {
                 .notifyOnCertificateExpiring(notifyOnCertificateExpiring)
                 .scopeType(scopeType)
                 .build();
+        String problem = applyDamping(policy, startDelaySeconds, quietHoursEnabled, quietStart, quietEnd);
+        if (problem != null) {
+            redirectAttributes.addFlashAttribute("errorMessage", problem);
+            return "redirect:/admin/notification-policies/new";
+        }
         notificationPolicyService.save(policy, providerId, scopedGroupIds, scopedResourceIds);
         redirectAttributes.addFlashAttribute("successMessage", "Notification policy '" + name + "' created.");
         return "redirect:/admin/notification-policies";
@@ -257,10 +286,20 @@ public class NotificationAdminController {
             @RequestParam(defaultValue = "false") boolean notifyOnOutageEnded,
             @RequestParam(defaultValue = "false") boolean notifyOnCertificateExpiring,
             @RequestParam(defaultValue = "ALL") NotificationScopeType scopeType,
+            @RequestParam(defaultValue = "0") int startDelaySeconds,
+            @RequestParam(defaultValue = "false") boolean quietHoursEnabled,
+            @RequestParam(required = false) String quietStart,
+            @RequestParam(required = false) String quietEnd,
             @RequestParam(value = "scopedGroupIds", required = false) List<Long> scopedGroupIds,
             @RequestParam(value = "scopedResourceIds", required = false) List<Long> scopedResourceIds,
             RedirectAttributes redirectAttributes) {
+        String problem = applyDamping(new NotificationPolicy(), startDelaySeconds, quietHoursEnabled, quietStart, quietEnd);
+        if (problem != null) {
+            redirectAttributes.addFlashAttribute("errorMessage", problem);
+            return "redirect:/admin/notification-policies/edit/" + id;
+        }
         notificationPolicyService.findById(id).ifPresent(policy -> {
+            applyDamping(policy, startDelaySeconds, quietHoursEnabled, quietStart, quietEnd);
             policy.setName(name);
             policy.setNotifyOnOutageStarted(notifyOnOutageStarted);
             policy.setNotifyOnOutageEnded(notifyOnOutageEnded);
@@ -277,6 +316,30 @@ public class NotificationAdminController {
         notificationPolicyService.delete(id);
         redirectAttributes.addFlashAttribute("successMessage", "Notification policy deleted.");
         return "redirect:/admin/notification-policies";
+    }
+
+    /** Copies delay and quiet hours onto the policy. Returns an error message, or null when valid. */
+    private String applyDamping(NotificationPolicy policy, int startDelaySeconds, boolean quietHoursEnabled,
+                                String quietStart, String quietEnd) {
+        if (startDelaySeconds < 0 || startDelaySeconds > 86_400) {
+            return "The delay must be between 0 and 86400 seconds.";
+        }
+        java.time.LocalTime start = null;
+        java.time.LocalTime end = null;
+        try {
+            start = quietStart == null || quietStart.isBlank() ? null : java.time.LocalTime.parse(quietStart);
+            end = quietEnd == null || quietEnd.isBlank() ? null : java.time.LocalTime.parse(quietEnd);
+        } catch (java.time.format.DateTimeParseException ex) {
+            return "Quiet hours must be times such as 22:00.";
+        }
+        if (quietHoursEnabled && (start == null || end == null)) {
+            return "Quiet hours need a start and an end time.";
+        }
+        policy.setStartDelaySeconds(startDelaySeconds);
+        policy.setQuietHoursEnabled(quietHoursEnabled);
+        policy.setQuietStart(start);
+        policy.setQuietEnd(end);
+        return null;
     }
 
     private String nullIfBlank(String value) {

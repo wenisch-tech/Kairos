@@ -22,7 +22,7 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Data
-@Builder
+@Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
 public class NotificationPolicy {
@@ -49,6 +49,32 @@ public class NotificationPolicy {
     @Column(nullable = false)
     @Builder.Default
     private boolean notifyOnCertificateExpiring = false;
+
+    /**
+     * Flap damping: an outage is reported only after it has lasted this long. If the resource
+     * recovers sooner nothing is sent, neither for the start nor for the recovery. 0 disables it.
+     */
+    @Column(nullable = false)
+    @Builder.Default
+    private int startDelaySeconds = 0;
+
+    /** Outages that start inside the quiet period are reported after it ends, if they are still ongoing. */
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean quietHoursEnabled = false;
+
+    /** Quiet period in the configured display time zone. May span midnight. */
+    private java.time.LocalTime quietStart;
+
+    private java.time.LocalTime quietEnd;
+
+    /**
+     * Policies that can hold a start notification back need to remember what they sent, so the
+     * recovery message is only sent for outages that were actually reported.
+     */
+    public boolean tracksStarts() {
+        return startDelaySeconds > 0 || (quietHoursEnabled && quietStart != null && quietEnd != null);
+    }
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)

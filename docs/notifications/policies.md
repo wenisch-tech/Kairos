@@ -15,8 +15,37 @@ Navigate to **Admin → Notification Policies** to create and manage policies.
 | **Notify on outage started** | Toggle — triggers when a resource transitions to *unavailable* |
 | **Notify on outage ended** | Toggle — triggers when a resource recovers |
 | **Scope** | Controls which resources are covered (see below) |
+| **Wait before reporting an outage** | Flap damping, in seconds (see below). `0` reports immediately. |
+| **Quiet hours** | Hold outage notifications back during a daily period (see below). |
 
 At least one of the two event toggles must be enabled.
+
+
+---
+
+## Flap damping and quiet hours
+
+Both options let a policy **hold a start notification back**. To keep the messages consistent, such a policy remembers which outages it reported and only sends the recovery message for those.
+
+### Wait before reporting an outage
+
+An outage is reported only once it has lasted this long, counted from the first failed check. If the resource recovers sooner, **neither the start nor the recovery message is sent**. Use it for resources that blip now and then.
+
+This is different from the failure threshold: the threshold decides when Kairos itself considers a resource down (and what shows on the dashboard and in the outage list), the policy delay only decides when *you* are told.
+
+### Quiet hours
+
+Set a daily period such as `22:00` to `07:00` (in the configured display time zone, may span midnight). An outage that starts inside it is reported when the period ends, if it is still ongoing. Outages that were already reported before the period began still send their recovery message, even during it.
+
+Certificate expiry warnings are not affected by either option.
+
+Deferred notifications are sent by a background task that runs every 10 seconds, so they can arrive up to about 10 seconds late.
+
+---
+
+## Per-resource thresholds
+
+Each resource can override how many consecutive failed checks open an outage and how many successful ones close it. Set them on the resource's edit page. Empty uses the setting of the resource type.
 
 ---
 

@@ -229,4 +229,42 @@ class OutageServiceTest {
         when(outageRepository.findByResourceAndActiveTrueOrderByStartDateDesc(resource)).thenReturn(List.of(o));
         assertThat(outageService.findActiveOutage(resource)).contains(o);
     }
+
+    // ── per-resource threshold overrides ──────────────────────────────────────
+
+    @Test
+    void resourceOutageThresholdOverridesTheTypeSetting() {
+        // The type asks for 3 failures but this resource opens after 1.
+        when(resourceTypeConfigRepository.findByTypeName("HTTP")).thenReturn(Optional.of(
+                ResourceTypeConfig.builder().outageThreshold(3).recoveryThreshold(2).build()));
+        when(outageRepository.findByResourceAndActiveTrueOrderByStartDateDesc(resource)).thenReturn(List.of());
+        CheckResult fail = CheckResult.builder().status(CheckStatus.NOT_AVAILABLE).checkedAt(LocalDateTime.now()).build();
+        when(checkResultRepository.findByResourceOrderByCheckedAtDesc(eq(resource), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(fail)));
+
+        resource.setOutageThreshold(1);
+        outageService.evaluate(resource);
+
+        verify(outageRepository).save(any(Outage.class));
+    }
+
+    @Test
+    void resourceRecoveryThresholdOverridesTheTypeSetting() {
+        // The type asks for 1 success but this resource wants 3, and only 2 are there.
+        when(resourceTypeConfigRepository.findByTypeName("HTTP")).thenReturn(Optional.of(
+                ResourceTypeConfig.builder().outageThreshold(2).recoveryThreshold(1).build()));
+        Outage active = Outage.builder().id(1L).resource(resource)
+                .startDate(LocalDateTime.now().minusHours(1)).active(true).build();
+        when(outageRepository.findByResourceAndActiveTrueOrderByStartDateDesc(resource)).thenReturn(List.of(active));
+        CheckResult ok1 = CheckResult.builder().status(CheckStatus.AVAILABLE).checkedAt(LocalDateTime.now()).build();
+        CheckResult ok2 = CheckResult.builder().status(CheckStatus.AVAILABLE).checkedAt(LocalDateTime.now().minusMinutes(1)).build();
+        when(checkResultRepository.findByResourceOrderByCheckedAtDesc(eq(resource), any(Pageable.class)))
+                .thenReturn(new PageImpl<>(List.of(ok1, ok2)));
+
+        resource.setRecoveryThreshold(3);
+        outageService.evaluate(resource);
+
+        assertThat(active.isActive()).isTrue();
+        verify(outageRepository, never()).save(any());
+    }
 }
