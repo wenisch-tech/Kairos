@@ -549,10 +549,13 @@ iframe { max-width:100%; }
 
 /* ---- Admin: landing-page view settings ---- */
 .view-settings{border:0;padding:0;margin:0}
-.view-settings-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.5rem}
+.view-settings-grid{display:grid;grid-template-columns:1fr;gap:.5rem;max-width:34rem}
 .view-option{display:flex;gap:.65rem;align-items:flex-start;padding:.65rem .8rem;border:1px solid var(--line);border-radius:.6rem;background:var(--surface);cursor:pointer}
 .view-option:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
 .view-option input{margin-top:.2rem}
+.view-option-text{flex:1;min-width:0}
+.view-option-move{display:flex;gap:.25rem;flex-shrink:0}
+.view-option-move button:disabled{opacity:.35;cursor:default}
 
 /* ---- Board views: Recorder, Ledger, Group log ---- */
 .board-view{display:flex;flex-direction:column;gap:1.25rem;margin-bottom:1.5rem}

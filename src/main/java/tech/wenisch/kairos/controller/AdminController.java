@@ -291,7 +291,7 @@ public class AdminController {
         model.addAttribute("dashboardAutoGroupThreshold", dashboardAutoGroupThreshold);
         ResourceTypeConfig viewConfig = configs.stream().findFirst().orElseGet(() -> ResourceTypeConfig.builder().build());
         List<String> enabledViewIds = DashboardViewService.parseEnabled(viewConfig.getDashboardEnabledViews());
-        model.addAttribute("dashboardViewOptions", DashboardViewService.ALL_VIEWS);
+        model.addAttribute("dashboardViewOptions", DashboardViewService.orderedViews(enabledViewIds));
         model.addAttribute("dashboardEnabledViewIds", enabledViewIds);
         model.addAttribute("dashboardDefaultView",
             DashboardViewService.normalizeDefault(viewConfig.getDashboardDefaultView(), enabledViewIds));

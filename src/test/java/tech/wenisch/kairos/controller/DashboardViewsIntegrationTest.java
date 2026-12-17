@@ -78,7 +78,18 @@ class DashboardViewsIntegrationTest {
     void settingsPersistDefaultAndEnabledViews() throws Exception {
         save("ledger", "ledger", "recorder");
         assertThat(config().getDashboardDefaultView()).isEqualTo("ledger");
-        assertThat(config().getDashboardEnabledViews()).isEqualTo("recorder,ledger");
+        assertThat(config().getDashboardEnabledViews()).isEqualTo("ledger,recorder");
+    }
+
+    @Test
+    void theSubmittedOrderDecidesTheOrderOfTheViewButtons() throws Exception {
+        save("auto", "grouplog", "timeline", "ledger");
+        var body = mvc.perform(get("/").with(user("u@example.com").roles("USER")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(body.indexOf("data-view-mode=\"grouplog\""))
+                .isLessThan(body.indexOf("data-view-mode=\"timeline\""));
+        assertThat(body.indexOf("data-view-mode=\"timeline\""))
+                .isLessThan(body.indexOf("data-view-mode=\"ledger\""));
     }
 
     @Test

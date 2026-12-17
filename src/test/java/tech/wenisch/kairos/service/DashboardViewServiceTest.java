@@ -9,9 +9,16 @@ import org.junit.jupiter.api.Test;
 class DashboardViewServiceTest {
 
     @Test
-    void parseEnabledKeepsDisplayOrderAndDropsUnknownIds() {
+    void parseEnabledKeepsTheStoredOrderAndDropsUnknownIds() {
         assertThat(DashboardViewService.parseEnabled("ledger, bogus ,timeline,LEDGER"))
-                .containsExactly("timeline", "ledger");
+                .containsExactly("ledger", "timeline");
+    }
+
+    @Test
+    void orderedViewsPutsEnabledViewsFirstInTheirConfiguredOrder() {
+        assertThat(DashboardViewService.orderedViews(List.of("grouplog", "timeline")))
+                .extracting(DashboardViewService.View::id)
+                .containsExactly("grouplog", "timeline", "recorder", "ledger", "cards");
     }
 
     @Test
@@ -24,7 +31,7 @@ class DashboardViewServiceTest {
     void selectionStaysEmptyWhenNothingValidIsSubmitted() {
         assertThat(DashboardViewService.parseEnabledSelection(null)).isEmpty();
         assertThat(DashboardViewService.parseEnabledSelection(List.of("nope"))).isEmpty();
-        assertThat(DashboardViewService.parseEnabledSelection(List.of("grouplog", "cards"))).containsExactly("cards", "grouplog");
+        assertThat(DashboardViewService.parseEnabledSelection(List.of("grouplog", "cards"))).containsExactly("grouplog", "cards");
     }
 
     @Test

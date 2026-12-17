@@ -55,14 +55,18 @@ public class DashboardViewService {
                 }
             }
         }
-        // keep display order
-        List<String> ordered = new ArrayList<>();
-        for (String id : known) {
-            if (chosen.contains(id)) {
-                ordered.add(id);
-            }
+        // the stored order is the display order
+        return chosen.isEmpty() ? new ArrayList<>(known) : new ArrayList<>(chosen);
+    }
+
+    /** Every view: the enabled ones first in their configured order, then the disabled ones. */
+    public static List<View> orderedViews(List<String> enabled) {
+        List<View> ordered = new ArrayList<>();
+        for (String id : enabled) {
+            ALL_VIEWS.stream().filter(view -> view.id().equals(id)).findFirst().ifPresent(ordered::add);
         }
-        return ordered.isEmpty() ? new ArrayList<>(known) : ordered;
+        ALL_VIEWS.stream().filter(view -> !ordered.contains(view)).forEach(ordered::add);
+        return ordered;
     }
 
     /** Like {@link #parseEnabled} but an empty or fully unknown selection stays empty (so callers can reject it). */
@@ -71,13 +75,14 @@ public class DashboardViewService {
             return List.of();
         }
         Set<String> known = allIds();
-        List<String> ordered = new ArrayList<>();
-        for (String id : known) {
-            if (submitted.stream().anyMatch(value -> value != null && value.trim().equalsIgnoreCase(id))) {
+        Set<String> ordered = new LinkedHashSet<>();
+        for (String value : submitted) {
+            String id = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+            if (known.contains(id)) {
                 ordered.add(id);
             }
         }
-        return ordered;
+        return new ArrayList<>(ordered);
     }
 
     public static String normalizeDefault(String value, List<String> enabled) {
@@ -108,8 +113,9 @@ public class DashboardViewService {
     public Resolved resolve(boolean admin, String autoView) {
         ResourceTypeConfig config = config();
         List<String> enabled = parseEnabled(config.getDashboardEnabledViews());
-        List<String> offered = admin ? new ArrayList<>(allIds()) : enabled;
-        List<View> available = ALL_VIEWS.stream().filter(view -> offered.contains(view.id())).toList();
+        List<View> available = admin ? orderedViews(enabled)
+                : orderedViews(enabled).stream().filter(view -> enabled.contains(view.id())).toList();
+        List<String> offered = available.stream().map(View::id).toList();
 
         String configured = normalizeDefault(config.getDashboardDefaultView(), enabled);
         String wanted = AUTO.equals(configured) ? autoView : configured;

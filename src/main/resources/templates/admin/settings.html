@@ -76,14 +76,20 @@
                         </div>
                         <fieldset class="mb-4 view-settings" data-role="view-settings">
                             <legend class="ui-form-label">Landing-page views</legend>
-                            <div class="ui-form-text mb-2">Choose which views the status page offers to visitors and signed-in non-admin users. Admins always see every view, so you can preview the others.</div>
+                            <div class="ui-form-text mb-2">Choose which views the status page offers to visitors and signed-in non-admin users. Use the arrows to set the order of the view buttons. Admins always see every view, so you can preview the others.</div>
                             <div class="view-settings-grid">
                                 <label class="view-option" th:each="view : ${dashboardViewOptions}">
                                     <input class="ui-form-check-input" type="checkbox" name="dashboardEnabledViews"
                                            th:value="${view.id}" th:checked="${#lists.contains(dashboardEnabledViewIds, view.id)}"
                                            th:attr="data-view-id=${view.id}">
-                                    <span><strong th:text="${view.label}">Timeline</strong>
+                                    <span class="view-option-text"><strong th:text="${view.label}">Timeline</strong>
                                         <small class="text-muted block" th:text="${view.description}">Description</small></span>
+                                    <span class="view-option-move">
+                                        <button type="button" class="ui-btn ui-btn-outline-secondary ui-btn-sm" data-move="up"
+                                                th:attr="aria-label=${'Move ' + view.label + ' up'}" title="Move up">&uarr;</button>
+                                        <button type="button" class="ui-btn ui-btn-outline-secondary ui-btn-sm" data-move="down"
+                                                th:attr="aria-label=${'Move ' + view.label + ' down'}" title="Move down">&darr;</button>
+                                    </span>
                                 </label>
                             </div>
                             <div class="mt-3">
@@ -323,6 +329,36 @@
         if (select.selectedOptions[0] && select.selectedOptions[0].disabled) { select.value = 'auto'; }
     }
     boxes.forEach(function (box) { box.addEventListener('change', sync); });
+    var grid = root.querySelector('.view-settings-grid');
+    function refreshMoveButtons() {
+        var rows = grid.querySelectorAll('.view-option');
+        rows.forEach(function (row, index) {
+            row.querySelector('[data-move="up"]').disabled = index === 0;
+            row.querySelector('[data-move="down"]').disabled = index === rows.length - 1;
+        });
+    }
+    grid.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-move]');
+        if (!button) { return; }
+        event.preventDefault();
+        var row = button.closest('.view-option');
+        if (button.getAttribute('data-move') === 'up' && row.previousElementSibling) {
+            grid.insertBefore(row, row.previousElementSibling);
+        } else if (button.getAttribute('data-move') === 'down' && row.nextElementSibling) {
+            grid.insertBefore(row.nextElementSibling, row);
+        }
+        // keep the default-view options in the same order
+        var optionById = {};
+        Array.prototype.forEach.call(select.options, function (option) { optionById[option.value] = option; });
+        grid.querySelectorAll('input[data-view-id]').forEach(function (box) {
+            var option = optionById[box.getAttribute('data-view-id')];
+            if (option) { select.appendChild(option); }
+        });
+        refreshMoveButtons();
+        var moved = row.querySelector('[data-move="' + button.getAttribute('data-move') + '"]');
+        (moved && !moved.disabled ? moved : button).focus();
+    });
+    refreshMoveButtons();
     sync();
 })();
 </script>

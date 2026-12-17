@@ -223,6 +223,14 @@ test('recorder, ledger and group log views render and the admin can configure th
   await expect(fieldset).toBeVisible();
   await expect(fieldset.locator('input[name="dashboardEnabledViews"]')).toHaveCount(5);
   await expect(page.locator('#dashboardDefaultView')).toBeVisible();
+
+  const order = () => fieldset.locator('input[name="dashboardEnabledViews"]').evaluateAll(boxes => boxes.map(box => box.value));
+  expect((await order()).slice(0, 3)).toEqual(['timeline', 'recorder', 'ledger']);
+  await page.getByRole('button', { name:'Move Ledger up' }).click();
+  expect((await order()).slice(0, 3)).toEqual(['timeline', 'ledger', 'recorder']);
+  await expect(page.getByRole('button', { name:'Move Timeline up' })).toBeDisabled();
+  expect(await page.locator('#dashboardDefaultView option').evaluateAll(o => o.map(x => x.value)))
+    .toEqual(['auto', 'timeline', 'ledger', 'recorder', 'cards', 'grouplog']);
 });
 
 test('the time range applies to every view and accepts a custom amount', async ({ page }) => {
