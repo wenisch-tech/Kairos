@@ -63,6 +63,7 @@ import tech.wenisch.kairos.service.AnnouncementService;
 import tech.wenisch.kairos.service.ApiKeyService;
 import tech.wenisch.kairos.service.AvailabilityFormattingService;
 import tech.wenisch.kairos.service.DashboardViewService;
+import tech.wenisch.kairos.service.LatencyThresholdService;
 import tech.wenisch.kairos.service.TrustedCertificateService;
 import tech.wenisch.kairos.service.ApplicationTimeService;
 import tech.wenisch.kairos.service.ApplicationVersionService;
@@ -326,6 +327,7 @@ public class AdminController {
                                @RequestParam(defaultValue = "10") int dashboardAutoGroupThreshold,
                                @RequestParam(defaultValue = "auto") String dashboardDefaultView,
                                @RequestParam(required = false) List<String> dashboardEnabledViews,
+                               @RequestParam(defaultValue = "line") String latencyThresholdStyle,
                                @RequestParam(defaultValue = "2") int availabilityPercentageDecimalPlaces,
                                @RequestParam(defaultValue = "") String timeZone,
                                @RequestParam(defaultValue = "false") boolean faviconEnabled,
@@ -377,6 +379,7 @@ public class AdminController {
             config.setDashboardAutoGroupThreshold(sanitizedDashboardAutoGroupThreshold);
             config.setDashboardDefaultView(normalizedDefaultView);
             config.setDashboardEnabledViews(String.join(",", enabledViews));
+            config.setLatencyThresholdStyle(LatencyThresholdService.normalizeStyle(latencyThresholdStyle));
             config.setAvailabilityPercentageDecimalPlaces(sanitizedAvailabilityPercentageDecimalPlaces);
             config.setTimeZone(normalizedTimeZone);
             config.setFaviconEnabled(faviconEnabled);
@@ -964,12 +967,14 @@ public class AdminController {
                                      @RequestParam int parallelism,
                                      @RequestParam(defaultValue = "3") int outageThreshold,
                                      @RequestParam(defaultValue = "2") int recoveryThreshold,
+                                     @RequestParam(defaultValue = "0") int latencyThresholdMs,
                                      RedirectAttributes redirectAttributes) {
         resourceTypeConfigRepository.findById(id).ifPresent(config -> {
             config.setCheckIntervalMinutes(checkIntervalMinutes);
             config.setParallelism(parallelism);
             config.setOutageThreshold(Math.max(1, outageThreshold));
             config.setRecoveryThreshold(Math.max(1, recoveryThreshold));
+            config.setLatencyThresholdMs(LatencyThresholdService.sanitizeThreshold(latencyThresholdMs));
             resourceTypeConfigRepository.save(config);
         });
         redirectAttributes.addFlashAttribute("successMessage", "Configuration updated");

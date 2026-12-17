@@ -581,6 +581,7 @@ iframe { max-width:100%; }
 .rc-chart svg{position:absolute;inset:0;width:100%;height:100%}
 .rc-scale{position:absolute;top:.15rem;left:.4rem;z-index:1;font-size:.65rem;color:var(--muted);font-variant-numeric:tabular-nums}
 .rc-line{fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linejoin:round}.rc-area{fill:var(--accent);opacity:.14}.rc-band{fill:var(--danger);opacity:.28}
+.rc-limit-line{stroke:var(--warning);stroke-width:1;stroke-dasharray:4 3;opacity:.9}.rc-limit-zone{fill:var(--warning);opacity:.16}
 .sid{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;margin-top:.3rem}
 .sid-block{height:.55rem;border-radius:2px;outline-offset:2px}
 .sid-ok{background:var(--success)}.sid-warn{background:var(--warning)}.sid-bad{background:var(--danger)}
@@ -596,7 +597,7 @@ iframe { max-width:100%; }
 .lg-state{font-size:1.2rem;font-weight:700;line-height:1.2}.lg-state.is-up{color:var(--success)}.lg-state.is-down{color:var(--danger)}.lg-state.is-none{color:var(--muted)}
 .lg-sub{font-size:.78rem;color:var(--muted)}.lg-code{align-self:flex-start;font-size:.7rem;font-family:ui-monospace,monospace;background:var(--danger-soft);color:var(--danger);padding:.05rem .4rem;border-radius:.3rem}
 .lg-strip{display:flex;gap:1px;height:.4rem;margin-top:.35rem;border-radius:2px;overflow:hidden}
-.lg-strip span{flex:1 1 0}.ls-available{background:var(--success)}.ls-not-available{background:var(--danger)}.ls-unknown{background:var(--line)}
+.lg-strip span{flex:1 1 0}.ls-available{background:var(--success)}.ls-not-available{background:var(--danger)}.ls-unknown{background:var(--line)}.ls-slow{background:var(--warning)}
 .lg-list{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.3rem}
 .lg-pill{display:inline-flex;gap:.4rem;font-size:.72rem;padding:.15rem .5rem;border-radius:2rem;background:var(--danger-soft);color:var(--danger)}.lg-pill b{font-weight:600}.lg-pill.is-live{outline:1px solid var(--danger)}
 .lg-none{font-size:.75rem;color:var(--muted)}
@@ -634,3 +635,9 @@ iframe { max-width:100%; }
   .range-picker{width:100%}.range-custom-panel{left:0;right:auto;width:100%}
   .rec-tick:not(.rec-tick-now):nth-child(even){visibility:hidden}
 }
+
+/* latency threshold on the detail chart */
+.latency-limit-line{stroke:var(--warning);stroke-width:1.5;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
+.latency-limit-zone{fill:var(--warning);opacity:.16}
+.latency-dot-slow{fill:var(--warning)}
+.latency-limit-label{color:var(--warning);font-size:.8rem}

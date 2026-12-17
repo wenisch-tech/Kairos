@@ -88,6 +88,15 @@ public class ResourceTypeConfig {
     @Column(length = 255)
     private String dashboardEnabledViews = "timeline,recorder,ledger,cards,grouplog";
 
+    /** Response time in ms above which a check counts as slow for this resource type; 0 = no limit. */
+    @Builder.Default
+    private int latencyThresholdMs = 0;
+
+    /** How charts show the limit: "line", "background" or "none". Global; kept equal on every row. */
+    @Builder.Default
+    @Column(length = 16)
+    private String latencyThresholdStyle = "line";
+
     @Builder.Default
     private int availabilityPercentageDecimalPlaces = 2;
 

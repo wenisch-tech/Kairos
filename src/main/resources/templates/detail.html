@@ -148,7 +148,8 @@
                     <small class="text-muted timeline-label-start" data-role="timeline-range-start" data-hours="24">--:--</small>
                     <small class="text-muted timeline-label-end">--:--</small>
                 </div>
-                <div class="latency-panel" data-role="latency-panel">
+                <div class="latency-panel" data-role="latency-panel"
+                     th:attr="data-latency-threshold=${latencyThresholds.get(vm.resource.resourceType.name)}">
                     <div class="latency-panel-header flex justify-between items-center">
                         <small class="text-muted">Response time</small>
                         <div class="flex items-center gap-2">
@@ -177,6 +178,7 @@
                     </div>
                     <div class="latency-scale flex justify-between items-center">
                         <small class="text-muted" data-role="latency-min">0 ms</small>
+                        <small class="latency-limit-label" data-role="latency-limit-label" hidden></small>
                         <small class="text-muted" data-role="latency-max">0 ms</small>
                     </div>
                 </div>

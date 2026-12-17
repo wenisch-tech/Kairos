@@ -11,6 +11,7 @@
 <th:block th:fragment="assets">
     <meta name="kairos-time-zone" th:content="${timeZoneId}">
     <meta name="kairos-availability-decimals" th:content="${availabilityPercentageScale != null ? availabilityPercentageScale : availabilityPercentageDecimalPlaces}">
+    <meta name="kairos-latency-threshold-style" th:content="${latencyThresholdStyle}">
     <link rel="icon" th:href="@{/img/kairos.png}" type="image/png">
     <script th:src="@{/js/theme.js}"></script>
     <link rel="stylesheet" th:href="@{/css/kairos.css}">

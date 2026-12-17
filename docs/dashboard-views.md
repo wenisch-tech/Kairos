@@ -32,3 +32,15 @@ Administrators always see all views so they can preview what others get.
 - The 30-day availability in the Ledger is derived from recorded outages, not from counting checks.
 - Past outages do not store an error code, so only a currently active outage shows one.
 - Existing installations get all views enabled and `Automatic` as default (migration `V47`).
+
+## Latency threshold
+
+Each resource type can have a latency threshold (**Admin -> Resource Types -> Latency threshold (ms)**; `0` means no limit). A check slower than the threshold still counts as available; the threshold only marks it in the charts. **Admin -> Settings -> Latency threshold display** decides how, for all types:
+
+| Setting | Detail page and Recorder chart | Ledger strip |
+|---------|--------------------------------|--------------|
+| Line | Dashed line at the threshold; slower samples on the detail chart are drawn in amber | Slow checks are amber |
+| Colored background | The area above the threshold is tinted | Slow checks are amber |
+| None | Nothing is marked | Nothing is marked |
+
+The charts include the threshold in their scale unless it is more than 2.5 times the slowest sample, in which case the label says it is above the chart.

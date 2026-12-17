@@ -103,6 +103,15 @@
                             </div>
                         </fieldset>
                         <div class="mb-4">
+                            <label for="latencyThresholdStyle" class="ui-form-label">Latency threshold display</label>
+                            <select class="ui-form-select" id="latencyThresholdStyle" name="latencyThresholdStyle">
+                                <option value="line" th:selected="${latencyThresholdStyle == 'line'}">Line</option>
+                                <option value="background" th:selected="${latencyThresholdStyle == 'background'}">Colored background</option>
+                                <option value="none" th:selected="${latencyThresholdStyle == 'none'}">None</option>
+                            </select>
+                            <div class="ui-form-text">How the response-time charts (detail page, Recorder view) and the Ledger strip show the latency threshold set per resource type under Resource Types. Types without a threshold show nothing.</div>
+                        </div>
+                        <div class="mb-4">
                             <label for="timeZone" class="ui-form-label">Time zone</label>
                             <select class="ui-form-select"
                                     id="timeZone"

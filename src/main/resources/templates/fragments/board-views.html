@@ -36,7 +36,8 @@
     <div th:replace="~{fragments/board-views :: groupHead(${name}, ${key}, ${groupId})}"></div>
     <div class="bv-cols rec-axis" data-role="recorder-axis" aria-hidden="true"><span></span><div class="rec-ticks"></div><span></span></div>
     <div class="bv-cols bv-row" th:each="resource : ${resources}"
-         data-resource-status="unknown" th:attr="data-resource-id=${resource.id},data-group-id=${key}">
+         data-resource-status="unknown"
+         th:attr="data-resource-id=${resource.id},data-group-id=${key},data-latency-threshold=${latencyThresholds.get(resource.resourceType.name)}">
         <div th:replace="~{fragments/board-views :: identity(${resource})}"></div>
         <div class="rec-body" data-role="recorder-body">
             <div class="rc-chart" data-role="recorder-chart"><span class="rc-scale" data-role="recorder-scale"></span><svg viewBox="0 0 89 40" preserveAspectRatio="none" aria-hidden="true"></svg></div>
@@ -55,7 +56,8 @@
 <section th:fragment="ledgerGroup(name, key, groupId, resources)" class="bv-group lg-group" th:attr="data-group-id=${key}">
     <div th:replace="~{fragments/board-views :: groupHead(${name}, ${key}, ${groupId})}"></div>
     <div class="lg-row" th:each="resource : ${resources}" th:with="f=${boardFacts[resource.id]}"
-         data-resource-status="unknown" th:attr="data-resource-id=${resource.id},data-group-id=${key}">
+         data-resource-status="unknown"
+         th:attr="data-resource-id=${resource.id},data-group-id=${key},data-latency-threshold=${latencyThresholds.get(resource.resourceType.name)}">
         <div th:replace="~{fragments/board-views :: identity(${resource})}"></div>
         <div class="lg-mid">
             <span class="lg-state" data-role="ledger-state"

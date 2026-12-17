@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import tech.wenisch.kairos.service.ApplicationTimeService;
 import tech.wenisch.kairos.service.CustomHeaderService;
+import tech.wenisch.kairos.service.LatencyThresholdService;
 
 @ControllerAdvice
 @RequiredArgsConstructor
@@ -14,6 +15,7 @@ public class CustomHeaderAdvice {
 
     private final CustomHeaderService customHeaderService;
     private final ApplicationTimeService applicationTimeService;
+    private final LatencyThresholdService latencyThresholdService;
 
     @ModelAttribute("customHeadersHtml")
     public String customHeadersHtml(HttpServletRequest request) {
@@ -24,6 +26,16 @@ public class CustomHeaderAdvice {
     @ModelAttribute("timeZoneId")
     public String timeZoneId() {
         return applicationTimeService.timeZoneId();
+    }
+
+    @ModelAttribute("latencyThresholds")
+    public java.util.Map<String, Integer> latencyThresholds() {
+        return latencyThresholdService.thresholds();
+    }
+
+    @ModelAttribute("latencyThresholdStyle")
+    public String latencyThresholdStyle() {
+        return latencyThresholdService.style();
     }
 
     @ModelAttribute("timeZoneLabel")

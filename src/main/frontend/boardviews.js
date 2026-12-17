@@ -67,6 +67,30 @@ function latencyOf(block) {
     return typeof v === 'number' && Number.isFinite(v) ? v : (v != null && !Number.isNaN(Number(v)) ? Number(v) : null);
 }
 
+/** How charts show the latency threshold: "line", "background" or "none" (admin setting). */
+export function latencyThresholdStyle() {
+    const meta = document.querySelector('meta[name="kairos-latency-threshold-style"]');
+    const value = meta ? meta.getAttribute('content') : 'line';
+    return value === 'background' || value === 'none' ? value : 'line';
+}
+
+/** The latency limit in ms of the resource type around this element, or null when there is none. */
+export function latencyThresholdOf(element) {
+    const holder = element && element.closest ? element.closest('[data-latency-threshold]') : null;
+    const value = holder ? Number(holder.getAttribute('data-latency-threshold')) : 0;
+    return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * Chart maximum that keeps the threshold in view, unless it is so far above the data that it would
+ * flatten the graph (more than 2.5x the highest sample); then it is reported as out of range.
+ */
+export function chartTopWithThreshold(top, threshold) {
+    if (threshold === null) { return { top: top, inRange: false }; }
+    if (top <= 0 || threshold <= top * 2.5) { return { top: Math.max(top, threshold * 1.05), inRange: true }; }
+    return { top: top, inRange: false };
+}
+
 function statusOf(block) {
     return block && block.status === 'available' ? 'available'
         : (block && block.status === 'not-available' ? 'not-available' : 'unknown');
@@ -152,10 +176,41 @@ function drawGraph(chart, blocks) {
     const n = blocks.length;
     const lat = blocks.map(latencyOf);
     const known = lat.filter(function(v) { return v !== null; });
-    const top = known.length ? Math.max.apply(null, known) : 0;
-    if (scale) { scale.textContent = top > 0 ? Math.round(top) + ' ms' : ''; }
+    const peak = known.length ? Math.max.apply(null, known) : 0;
+    const threshold = latencyThresholdOf(chart);
+    const style = threshold === null ? 'none' : latencyThresholdStyle();
+    const fit = chartTopWithThreshold(peak, style === 'none' ? null : threshold);
+    const top = fit.top;
+    if (scale) {
+        const peakText = peak > 0 ? Math.round(peak) + ' ms' : '';
+        scale.textContent = style === 'none' ? peakText
+            : (peakText ? peakText + ' · ' : '') + 'limit ' + Math.round(threshold) + ' ms' + (fit.inRange ? '' : ' (above)');
+    }
     const H = 40, W = n - 1 || 1;
     const y = function(v) { return H - 3 - (top > 0 ? (v / top) * (H - 8) : 0); };
+
+    // latency threshold: a tinted zone above it, or a dashed line
+    if (style !== 'none' && fit.inRange) {
+        const ty = y(threshold);
+        if (style === 'background') {
+            const zone = document.createElementNS(SVG_NS, 'rect');
+            zone.setAttribute('x', 0);
+            zone.setAttribute('y', 0);
+            zone.setAttribute('width', W);
+            zone.setAttribute('height', Math.max(0, ty));
+            zone.setAttribute('class', 'rc-limit-zone');
+            svg.appendChild(zone);
+        } else {
+            const limit = document.createElementNS(SVG_NS, 'line');
+            limit.setAttribute('x1', 0);
+            limit.setAttribute('x2', W);
+            limit.setAttribute('y1', ty);
+            limit.setAttribute('y2', ty);
+            limit.setAttribute('class', 'rc-limit-line');
+            limit.setAttribute('vector-effect', 'non-scaling-stroke');
+            svg.appendChild(limit);
+        }
+    }
 
     // outage bands
     blocks.forEach(function(b, i) {
@@ -283,8 +338,11 @@ function ledgerStrip(container, blocks) {
     const strip = container.querySelector('[data-role="ledger-strip"]');
     if (!strip || !Array.isArray(blocks)) { return; }
     strip.textContent = '';
+    const threshold = latencyThresholdStyle() === 'none' ? null : latencyThresholdOf(container);
     blocks.forEach(function(b) {
-        strip.appendChild(el('span', 'ls-' + statusOf(b)));
+        const latency = latencyOf(b);
+        const slow = threshold !== null && statusOf(b) === 'available' && latency !== null && latency > threshold;
+        strip.appendChild(el('span', slow ? 'ls-slow' : 'ls-' + statusOf(b)));
     });
 }
 

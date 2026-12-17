@@ -1,4 +1,4 @@
-import { isBoardMode, updateRecorderView, updateLedgerRow, updateStatusWord, initializeBoardInteractions, applyRangeToBoardViews, describeRange, shortRange } from './boardviews.js';
+import { isBoardMode, updateRecorderView, updateLedgerRow, updateStatusWord, initializeBoardInteractions, applyRangeToBoardViews, describeRange, shortRange, latencyThresholdStyle, latencyThresholdOf } from './boardviews.js';
 
 const MIN_RANGE_MINUTES = 5;
 const MAX_RANGE_MINUTES = 90 * 24 * 60;
@@ -2086,6 +2086,7 @@ function renderLatencyChart(row, rawSamples) {
         if (dotsElClear) { dotsElClear.innerHTML = ''; }
         svg._latencySamples = [];
         if (timeAxisEl) { timeAxisEl.innerHTML = ''; }
+        renderLatencyLimit(row, svg, 0, 'none', false, 0, 1, 180, 10, 10, 900);
         summary.textContent = 'No latency samples yet';
         minLabel.textContent = '0 ms';
         maxLabel.textContent = '0 ms';
@@ -2120,6 +2121,17 @@ function renderLatencyChart(row, rawSamples) {
         chartMax = chartMax + pad;
     }
 
+    // Latency threshold: keep it in view unless it is far above the samples (then only name it).
+    const limit = latencyThresholdOf(row.querySelector('[data-role="latency-panel"]'));
+    const limitStyle = limit === null ? 'none' : latencyThresholdStyle();
+    let limitInRange = false;
+    if (limitStyle !== 'none') {
+        limitInRange = limit <= maxValue * 2.5 || limit <= chartMax;
+        if (limitInRange && limit > chartMax) { chartMax = limit * 1.05; }
+        if (limitInRange && limit < chartMin) { chartMin = Math.max(0, limit * 0.95); }
+    }
+    renderLatencyLimit(row, svg, limit, limitStyle, limitInRange, chartMin, chartMax, chartH, topPad, botPad, svgW);
+
     const points = samples.map(function(s, i) {
         const x = (i / xDen) * svgW;
         const norm = (s.latencyMs - chartMin) / (chartMax - chartMin);
@@ -2146,7 +2158,8 @@ function renderLatencyChart(row, rawSamples) {
             circle.setAttribute('cx', p.x.toFixed(2));
             circle.setAttribute('cy', p.y.toFixed(2));
             circle.setAttribute('r', '3.5');
-            circle.setAttribute('class', 'latency-dot');
+            circle.setAttribute('class', limitStyle !== 'none' && samples[i].latencyMs > limit
+                ? 'latency-dot latency-dot-slow' : 'latency-dot');
             circle.dataset.idx = String(i);
             dotsEl.appendChild(circle);
         });
@@ -2174,6 +2187,38 @@ function renderLatencyChart(row, rawSamples) {
             }
         }
     }
+}
+
+function renderLatencyLimit(row, svg, limit, style, inRange, chartMin, chartMax, chartH, topPad, botPad, svgW) {
+    const SVG = 'http://www.w3.org/2000/svg';
+    svg.querySelectorAll('[data-role="latency-limit"]').forEach(function(node) { node.remove(); });
+    const label = row.querySelector('[data-role="latency-limit-label"]');
+    if (label) {
+        label.hidden = style === 'none';
+        label.textContent = style === 'none' ? '' : 'Limit ' + formatLatencyMs(limit) + (inRange ? '' : ' (above the chart)');
+    }
+    if (style === 'none' || !inRange) { return; }
+    const norm = (limit - chartMin) / (chartMax - chartMin);
+    const y = chartH - botPad - norm * (chartH - topPad - botPad);
+    const first = svg.querySelector('[data-role="latency-area"]');
+    let node;
+    if (style === 'background') {
+        node = document.createElementNS(SVG, 'rect');
+        node.setAttribute('x', '0');
+        node.setAttribute('y', '0');
+        node.setAttribute('width', String(svgW));
+        node.setAttribute('height', String(Math.max(0, y)));
+        node.setAttribute('class', 'latency-limit-zone');
+    } else {
+        node = document.createElementNS(SVG, 'line');
+        node.setAttribute('x1', '0');
+        node.setAttribute('x2', String(svgW));
+        node.setAttribute('y1', String(y));
+        node.setAttribute('y2', String(y));
+        node.setAttribute('class', 'latency-limit-line');
+    }
+    node.setAttribute('data-role', 'latency-limit');
+    svg.insertBefore(node, first);
 }
 
 function percentile(values, percentileRank) {

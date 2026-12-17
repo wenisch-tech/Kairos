@@ -57,6 +57,12 @@
                                        th:value="${config.recoveryThreshold}" min="1" required>
                                 <div class="ui-form-text">Successful checks to close outage</div>
                             </div>
+                            <div class="md:col-span-3">
+                                <label class="ui-form-label" title="Response time above which a check counts as slow">Latency threshold (ms)</label>
+                                <input type="number" class="ui-form-control" name="latencyThresholdMs"
+                                       th:value="${config.latencyThresholdMs}" min="0" max="600000">
+                                <div class="ui-form-text">0 = no limit. Marked in the charts, see Settings for the style.</div>
+                            </div>
                             <div class="md:col-span-2 flex items-end">
                                 <button type="submit" class="ui-btn ui-btn-primary">
                                     <i class="me-1" data-icon="save" aria-hidden="true"></i>Update
