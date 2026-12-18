@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -34,14 +35,35 @@ class LatencyThresholdIntegrationTest {
     @Autowired ResourceTypeConfigRepository configRepository;
     @Autowired MonitoredResourceRepository resourceRepository;
 
+    @BeforeEach
+    void snapshot() {
+        snapshotConfigs();
+    }
+
     @AfterEach
     void restore() {
+        restoreConfigs();
+    }
+
+    private java.util.Map<Long, ResourceTypeConfig> configSnapshot;
+
+    /** The settings form rewrites every column of every row, so put the whole table back afterwards. */
+    private void snapshotConfigs() {
+        configSnapshot = new java.util.HashMap<>();
         for (ResourceTypeConfig config : configRepository.findAll()) {
-            config.setLatencyThresholdMs(0);
-            config.setLatencyThresholdStyle("line");
-            config.setDashboardDefaultView("auto");
-            config.setDashboardEnabledViews("timeline,recorder,ledger,cards,grouplog");
-            configRepository.save(config);
+            ResourceTypeConfig copy = new ResourceTypeConfig();
+            org.springframework.beans.BeanUtils.copyProperties(config, copy, "authentications");
+            configSnapshot.put(config.getId(), copy);
+        }
+    }
+
+    private void restoreConfigs() {
+        for (ResourceTypeConfig config : configRepository.findAll()) {
+            ResourceTypeConfig saved = configSnapshot.get(config.getId());
+            if (saved != null) {
+                org.springframework.beans.BeanUtils.copyProperties(saved, config, "authentications");
+                configRepository.save(config);
+            }
         }
     }
 

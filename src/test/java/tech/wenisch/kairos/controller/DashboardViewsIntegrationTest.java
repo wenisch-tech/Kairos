@@ -44,6 +44,7 @@ class DashboardViewsIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        snapshotConfigs();
         ResourceTypeConfig config = config();
         savedDefault = config.getDashboardDefaultView();
         savedEnabled = config.getDashboardEnabledViews();
@@ -53,11 +54,34 @@ class DashboardViewsIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        restoreConfigs();
         ResourceTypeConfig config = config();
         config.setDashboardDefaultView(savedDefault);
         config.setDashboardEnabledViews(savedEnabled);
         configRepository.save(config);
         resourceRepository.delete(resource);
+    }
+
+    private java.util.Map<Long, ResourceTypeConfig> configSnapshot;
+
+    /** The settings form rewrites every column of every row, so put the whole table back afterwards. */
+    private void snapshotConfigs() {
+        configSnapshot = new java.util.HashMap<>();
+        for (ResourceTypeConfig config : configRepository.findAll()) {
+            ResourceTypeConfig copy = new ResourceTypeConfig();
+            org.springframework.beans.BeanUtils.copyProperties(config, copy, "authentications");
+            configSnapshot.put(config.getId(), copy);
+        }
+    }
+
+    private void restoreConfigs() {
+        for (ResourceTypeConfig config : configRepository.findAll()) {
+            ResourceTypeConfig saved = configSnapshot.get(config.getId());
+            if (saved != null) {
+                org.springframework.beans.BeanUtils.copyProperties(saved, config, "authentications");
+                configRepository.save(config);
+            }
+        }
     }
 
     private ResourceTypeConfig config() {
