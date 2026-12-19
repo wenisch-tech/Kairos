@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.29.2 - 2026-12-19
+
+### [2.29.2](https://github.com/wenisch-tech/Kairos/compare/v2.29.1...v2.29.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **deps:** update dependency org.springframework.boot:spring-boot-starter-parent to v4.2.1 ([#125](https://github.com/wenisch-tech/Kairos/issues/125)) ([752cd3b](https://github.com/wenisch-tech/Kairos/commit/752cd3b43588ea5b8fee42ffdcd9b7afdf464733))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.29.2
+
+
 ## v2.29.1 - 2026-12-18
 
 ### [2.29.1](https://github.com/wenisch-tech/Kairos/compare/v2.29.0...v2.29.1) (2026-12-18)
