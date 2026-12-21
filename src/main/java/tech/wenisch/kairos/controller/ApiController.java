@@ -245,7 +245,7 @@ public class ApiController {
                     Optional<CheckResult> latestCheckResult = resourceService.getLatestCheckResult(resource);
                     List<GroupSummaryDTO> groupDtos = resource.getGroups().stream()
                             .sorted(java.util.Comparator.comparing(tech.wenisch.kairos.entity.ResourceGroup::getId))
-                            .map(g -> new GroupSummaryDTO(g.getId(), g.getName()))
+                            .map(g -> new GroupSummaryDTO(g.getId(), g.getName(), g.getParent() == null ? null : g.getParent().getId(), g.getPath()))
                             .toList();
                     Long firstGroupId = groupDtos.isEmpty() ? null : groupDtos.get(0).id();
                     String firstGroupName = groupDtos.isEmpty() ? null : groupDtos.get(0).name();
@@ -287,19 +287,7 @@ public class ApiController {
     }
 
     private boolean isVisibleByGroupPolicy(MonitoredResource resource, boolean authenticated) {
-        if (resource.getGroups().isEmpty()) {
-            return true;
-        }
-        // Most-permissive rule: take the least-restrictive visibility across all groups.
-        ResourceGroupVisibility effective = resource.getGroups().stream()
-                .map(ResourceGroup::getVisibilityOrDefault)
-                .min(java.util.Comparator.comparingInt(ResourceGroupVisibility::ordinal))
-                .orElse(ResourceGroupVisibility.PUBLIC);
-        return switch (effective) {
-            case PUBLIC -> true;
-            case AUTHENTICATED -> authenticated;
-            case HIDDEN -> false;
-        };
+        return resourceGroupService.isVisible(resource, authenticated);
     }
 
     private OutageDTO toOutageDto(Outage outage) {

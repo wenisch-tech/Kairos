@@ -78,7 +78,7 @@
                 </select>
                 <select class="ui-form-select" name="groupId" aria-label="Group for the action" x-show="needsGroup" x-cloak x-model="bulkGroup" :required="needsGroup" :disabled="!needsGroup">
                     <option value="">Choose group...</option>
-                    <option th:each="group : ${resourceGroups}" th:value="${group.id}" th:text="${group.name}">Group</option>
+                    <option th:each="group : ${resourceGroups}" th:value="${group.id}" th:text="${group.path}">Group</option>
                 </select>
                 <button type="submit" class="ui-btn ui-btn-sm ui-btn-primary" :disabled="!canApply" :class="bulkAction === 'delete' && 'ui-btn-danger'">Apply</button>
                 <button type="button" class="ui-btn ui-btn-sm ui-btn-link" @click="selected = []">Clear selection</button>
@@ -88,12 +88,13 @@
                 <section class="ui-card group-section" th:each="groupVm : ${adminResourceGroups}"
                          th:classappend="${groupVm.ungrouped} ? 'is-ungrouped'"
                          x-data="{ open: true }"
-                         th:attr="data-group-key=${groupVm.ungrouped} ? 'ungrouped' : ${groupVm.groupId}">
+                         th:attr="data-group-key=${groupVm.ungrouped} ? 'ungrouped' : ${groupVm.groupId},data-group-depth=${groupVm.depth}"
+                         th:style="${groupVm.depth > 0} ? '--group-depth:' + ${groupVm.depth}">
                     <header class="group-head">
                         <button type="button" class="group-toggle" @click="open = !open" :aria-expanded="open">
                             <i class="chevron" data-icon="chevron-right" aria-hidden="true"></i>
                             <i th:if="${groupVm.ungrouped}" data-icon="inbox" aria-hidden="true"></i>
-                            <span class="group-name" th:text="${groupVm.groupName}">Group</span>
+                            <span class="group-name" th:text="${groupVm.groupName}" th:title="${groupVm.path}">Group</span>
                             <span class="group-count" data-group-count th:text="${#lists.size(groupVm.resources)}">0</span>
                         </button>
                         <th:block th:unless="${groupVm.ungrouped}" th:with="group=${groupVm.group}">
@@ -118,7 +119,7 @@
                             <button type="button" class="icon-btn" title="Edit group" aria-label="Edit group"
                                     th:if="${group != null}"
                                     data-ui-toggle="modal" data-ui-target="#editGroupModal"
-                                    th:attr="data-name=${group.name},data-order=${group.displayOrder},data-visibility=${group.visibilityOrDefault.name()},data-update-url=@{/admin/resource-groups/update/{id}(id=${group.id})},data-delete-url=@{/admin/resource-groups/delete/{id}(id=${group.id})}"
+                                    th:attr="data-name=${group.name},data-order=${group.displayOrder},data-parent=${group.parent != null ? group.parent.id : ''},data-self-and-descendants=${group.id + (#strings.isEmpty(groupVm.descendantIds) ? '' : ',' + groupVm.descendantIds)},data-visibility=${group.visibilityOrDefault.name()},data-update-url=@{/admin/resource-groups/update/{id}(id=${group.id})},data-delete-url=@{/admin/resource-groups/delete/{id}(id=${group.id})}"
                                     @click="openEditGroup($el)"><i data-icon="pencil" aria-hidden="true"></i></button>
                         </div>
                     </header>
@@ -152,7 +153,7 @@
                                 </div>
                                 <div class="res-groups">
                                     <span class="chip" th:each="g : ${resource.groups}" th:if="${groupVm.ungrouped or g.id != groupVm.groupId}"
-                                          th:title="'Also in ' + ${g.name}"><i data-icon="folder" aria-hidden="true"></i><span th:text="${g.name}">Other</span></span>
+                                          th:title="'Also in ' + ${g.path}"><i data-icon="folder" aria-hidden="true"></i><span th:text="${g.path}">Other</span></span>
                                     <button type="button" class="chip chip-action" title="Choose groups"
                                             data-ui-toggle="modal" data-ui-target="#assignGroupsModal"
                                             th:attr="aria-label='Choose groups for ' + ${resource.name},data-name=${resource.name},data-order=${resource.displayOrder},data-group-ids=${#strings.listJoin(resource.groups.![id], ',')},data-update-url=@{/admin/resources/update/{id}(id=${resource.id})}"
@@ -306,6 +307,7 @@
                         <label class="ui-form-label" for="addGroupName">Group Name</label>
                         <input type="text" class="ui-form-control" id="addGroupName" name="name" maxlength="255" required>
                     </div>
+                    <div th:replace="~{fragments/admin-form :: parentGroupSelect('addGroupParent', ${resourceGroups})}"></div>
                     <div class="field" th:replace="~{fragments/admin-form :: visibilityChoice('PUBLIC')}"></div>
                     <div class="field">
                         <label class="ui-form-label" for="addGroupOrder">Group order</label>
@@ -336,6 +338,7 @@
                         <label class="ui-form-label" for="editGroupName">Group Name</label>
                         <input type="text" class="ui-form-control" id="editGroupName" name="name" maxlength="255" required>
                     </div>
+                    <div th:replace="~{fragments/admin-form :: parentGroupSelect('editGroupParent', ${resourceGroups})}"></div>
                     <div class="field" th:replace="~{fragments/admin-form :: visibilityChoice('PUBLIC')}"></div>
                     <div class="field">
                         <label class="ui-form-label" for="editGroupOrder">Group order</label>
@@ -352,7 +355,7 @@
                 </div>
             </form>
             <form id="editGroupDelete" method="post" th:action="@{/admin/resource-groups/delete/0}"
-                  onsubmit="return confirm('Delete group ' + document.getElementById('editGroupDeleteName').textContent + '? Its resources stay but become ungrouped (unless they are in other groups).')"></form>
+                  onsubmit="return confirm('Delete group ' + document.getElementById('editGroupDeleteName').textContent + '? Its subgroups move up one level. Its resources stay but become ungrouped (unless they are in other groups).')"></form>
             <span id="editGroupDeleteName" hidden></span>
         </div>
     </div>

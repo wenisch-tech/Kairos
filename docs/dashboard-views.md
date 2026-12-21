@@ -44,3 +44,8 @@ Each resource type can have a latency threshold (**Admin -> Resource Types -> La
 | None | Nothing is marked | Nothing is marked |
 
 The charts include the threshold in their scale unless it is more than 2.5 times the slowest sample, in which case the label says it is above the chart.
+
+
+## Nested groups
+
+Groups can contain subgroups (see [Managing resources and groups](managing-resources.md#nested-groups)). In the timeline view subgroups are nested inside their parent's section; the card view labels each group with its full path. In the three board views (recorder, ledger, group log) a parent group lists the resources of all its subgroups, so its counters always match what is shown.

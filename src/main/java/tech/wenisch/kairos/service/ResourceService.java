@@ -318,6 +318,33 @@ public class ResourceService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
+    /**
+     * Finds or creates the group for a path like {@code [Production, EU, Databases]}, creating missing
+     * ancestors. Segments are matched case-insensitively below the same parent.
+     *
+     * @return the last group of the path, or {@code null} if the path has no usable segment
+     */
+    @Transactional
+    public ResourceGroup findOrCreateGroupByPath(List<String> segments) {
+        ResourceGroup parent = null;
+        for (String raw : segments) {
+            String name = raw == null ? "" : raw.trim();
+            if (name.isEmpty()) {
+                continue;
+            }
+            final ResourceGroup currentParent = parent;
+            parent = (currentParent == null
+                    ? resourceGroupRepository.findFirstByParentIsNullAndNameIgnoreCaseOrderByIdAsc(name)
+                    : resourceGroupRepository.findFirstByParent_IdAndNameIgnoreCaseOrderByIdAsc(currentParent.getId(), name))
+                    .orElseGet(() -> resourceGroupRepository.save(ResourceGroup.builder()
+                            .name(name)
+                            .displayOrder(0)
+                            .parent(currentParent)
+                            .build()));
+        }
+        return parent;
+    }
+
     @Transactional
     public ResourceGroup findOrCreateGroupByName(String groupName) {
         return resourceGroupRepository.findByNameIgnoreCase(groupName)

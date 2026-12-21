@@ -70,5 +70,5 @@ Add a resource that is currently unreachable (or temporarily set an existing res
 Now that your first provider and policy are in place, you can extend the setup:
 
 - **Add more providers** — set up Discord, a generic webhook, or GitLab incident management in parallel. Each provider type has its own dedicated section in [Notification Providers](notifications/providers.md).
-- **Narrow the scope** — switch a policy from *All Resources* to *Scoped* and pick specific resource groups or individual resources. See [Notification Policies](notifications/policies.md) for examples.
+- **Narrow the scope** — switch a policy from *All Resources* to *Scoped* and pick specific resource groups (a group also covers its subgroups) or individual resources. See [Notification Policies](notifications/policies.md) for examples.
 - **Stack policies** — create a second policy that also pings Discord only for your most critical resources, while the email policy continues to cover everything.

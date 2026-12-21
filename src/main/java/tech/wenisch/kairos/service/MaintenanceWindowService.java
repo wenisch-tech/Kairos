@@ -144,7 +144,9 @@ public class MaintenanceWindowService {
         }
         Set<Long> groupIds = new HashSet<>();
         window.getScopedGroups().forEach(g -> groupIds.add(g.getId()));
-        return resource.getGroups().stream().anyMatch(g -> groupIds.contains(g.getId()));
+        // A scoped group also covers resources in its subgroups.
+        return resource.getGroups().stream()
+                .anyMatch(g -> g.getSelfAndAncestorIds().stream().anyMatch(groupIds::contains));
     }
 
     private void validate(MaintenanceWindow window) {

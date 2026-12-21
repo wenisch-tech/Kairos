@@ -224,7 +224,7 @@ public class NotificationAdminController {
     public String newPolicyForm(Model model) {
         model.addAttribute("policy", NotificationPolicy.builder().build());
         model.addAttribute("providers", notificationProviderService.findAll());
-        model.addAttribute("allGroups", resourceGroupService.findAllOrdered());
+        model.addAttribute("allGroups", resourceGroupService.findAllHierarchical());
         model.addAttribute("allResources", resourceService.findAll());
         model.addAttribute("editMode", false);
         return "admin/notification-policy-form";
@@ -267,7 +267,7 @@ public class NotificationAdminController {
         return notificationPolicyService.findById(id).map(policy -> {
             model.addAttribute("policy", policy);
             model.addAttribute("providers", notificationProviderService.findAll());
-            model.addAttribute("allGroups", resourceGroupService.findAllOrdered());
+            model.addAttribute("allGroups", resourceGroupService.findAllHierarchical());
             model.addAttribute("allResources", resourceService.findAll());
             model.addAttribute("editMode", true);
             return "admin/notification-policy-form";

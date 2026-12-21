@@ -153,10 +153,10 @@
                                                      class="scope-item flex items-center px-2 py-1 rounded mb-1"
                                                      th:data-id="${group.id}"
                                                      th:data-kind="group"
-                                                     th:data-label="${group.name}"
+                                                     th:data-label="${group.path}"
                                                      onclick="addScopeItem(this)">
                                                     <span class="ui-badge tone-secondary me-2">Group</span>
-                                                    <span th:text="${group.name}">Group</span>
+                                                    <span th:text="${group.path}">Group</span>
                                                 </div>
                                                 <!-- Resources -->
                                                 <div th:each="resource : ${allResources}"

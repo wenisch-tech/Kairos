@@ -72,7 +72,7 @@ public class NotificationPolicy {
      * Policies that can hold a start notification back need to remember what they sent, so the
      * recovery message is only sent for outages that were actually reported.
      */
-    /** Whether the resource is in scope: all resources, or listed directly, or in a listed group. */
+    /** Whether the resource is in scope: all resources, or listed directly, or in a listed group (or one of its subgroups). */
     public boolean covers(MonitoredResource resource) {
         if (scopeType == NotificationScopeType.ALL) {
             return true;
@@ -82,7 +82,8 @@ public class NotificationPolicy {
         }
         java.util.Set<Long> groupIds = new java.util.HashSet<>();
         scopedGroups.forEach(g -> groupIds.add(g.getId()));
-        return resource.getGroups().stream().anyMatch(g -> groupIds.contains(g.getId()));
+        return resource.getGroups().stream()
+                .anyMatch(g -> g.getSelfAndAncestorIds().stream().anyMatch(groupIds::contains));
     }
 
     public boolean tracksStarts() {

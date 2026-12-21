@@ -91,7 +91,7 @@ Public entries remain public only while public access is enabled. If it is disab
 Resource visibility note:
 
 - `GET /api/resources` and `GET /api/resources/{id}` return only resources visible under their group visibility policy.
-- A resource can belong to **multiple groups**. The **most-permissive** visibility across all assigned groups is applied.
+- A resource can belong to **multiple groups**. The **most-permissive** visibility across all assigned groups is applied. Groups can be nested; the visibility of a group is the **most restrictive** one along its chain of parent groups (a subgroup is never more visible than its parent).
 - Resources whose effective visibility is `AUTHENTICATED` are omitted for anonymous callers.
 - Resources whose effective visibility is `HIDDEN` (all groups are `HIDDEN` and there is no more-permissive group) are omitted for all public API views.
 - Ungrouped resources are always returned.
@@ -200,8 +200,8 @@ Returns `404` when the resource does not exist **or** is not visible to the call
   "groupId": 3,
   "groupName": "External",
   "groups": [
-    { "id": 3, "name": "External" },
-    { "id": 7, "name": "CI/CD" }
+    { "id": 3, "name": "External", "parentId": null, "path": "External" },
+    { "id": 7, "name": "CI/CD", "parentId": 3, "path": "External / CI/CD" }
   ],
   "skipTLS": false,
   "active": true,

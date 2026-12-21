@@ -18,4 +18,10 @@ public class AdminResourceGroupViewModel {
     private ResourceDiscovery resourceDiscovery;
     /** The group itself; null for the "Ungrouped" bucket. */
     private ResourceGroup group;
+    /** Nesting level of the group (0 = top level). */
+    private int depth;
+    /** Full path, e.g. {@code Production / EU}; equals the name for top-level groups. */
+    private String path;
+    /** Comma separated ids of all groups below this one; the edit dialog must not offer them as parent. */
+    private String descendantIds;
 }

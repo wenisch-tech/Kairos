@@ -8,12 +8,22 @@
         <label class="chip-option" th:each="group : ${groups}">
             <input type="checkbox" name="groupIds" th:value="${group.id}"
                    th:checked="${selected != null and #lists.contains(selected, group.id)}">
-            <span><i data-icon="folder" aria-hidden="true"></i><span th:text="${group.name}">Group</span></span>
+            <span><i data-icon="folder" aria-hidden="true"></i><span th:text="${group.path}">Group</span></span>
         </label>
     </div>
     <p class="ui-form-text" th:if="${#lists.isEmpty(groups)}">No groups yet. Create one on the resources page, then assign it here.</p>
     <p class="ui-form-text" th:unless="${#lists.isEmpty(groups)}">Pick any number of groups. Leave all unselected to keep the resource ungrouped.</p>
 </fieldset>
+
+<!--/* Parent group choice for the add / edit group dialogs. */-->
+<div th:fragment="parentGroupSelect(id, groups)" class="field">
+    <label class="ui-form-label" th:for="${id}">Parent group</label>
+    <select class="ui-form-select" th:id="${id}" name="parentId">
+        <option value="">None (top level)</option>
+        <option th:each="g : ${groups}" th:value="${g.id}" th:text="${g.path}">Group</option>
+    </select>
+    <div class="ui-form-text">Nest this group inside another one. A subgroup is never more visible than its parent.</div>
+</div>
 
 <!--/* Group visibility as three explained choices. `current` is the selected enum name. */-->
 <fieldset th:fragment="visibilityChoice(current)" class="choice-set">

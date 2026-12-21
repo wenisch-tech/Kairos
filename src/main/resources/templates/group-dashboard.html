@@ -22,10 +22,20 @@
     <div class="dashboard-hero mb-6">
         <div>
             <p class="dashboard-kicker mb-2">KAIROS GROUP DASHBOARD</p>
+            <nav class="group-breadcrumb text-sm mb-2" aria-label="Group path" th:if="${!#lists.isEmpty(groupBreadcrumb)}">
+                <th:block th:each="ancestor : ${groupBreadcrumb}">
+                    <a th:href="@{/groups/{id}(id=${ancestor.id})}" th:text="${ancestor.name}">Parent</a><span class="text-muted mx-1" aria-hidden="true">/</span>
+                </th:block>
+                <span th:text="${group.name}">Group</span>
+            </nav>
             <h1 class="heading-lg mb-2">
                 <i class="me-2" data-icon="network" aria-hidden="true"></i><span th:text="${group.name}">Group Name</span>
             </h1>
             <p class="text-muted mb-0">Live status for this group, refreshed automatically as checks run.</p>
+            <p class="text-sm mt-2 mb-0" th:if="${!#lists.isEmpty(subGroups)}">
+                <span class="text-muted">Subgroups:</span>
+                <th:block th:each="sub, iter : ${subGroups}"><a th:href="@{/groups/{id}(id=${sub.id})}" th:text="${sub.name}">Sub</a><span th:unless="${iter.last}">, </span></th:block>
+            </p>
         </div>
         <div class="dashboard-meta">
             <span class="live-pill"><span class="live-dot"></span>Live</span>

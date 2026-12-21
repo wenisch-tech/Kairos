@@ -149,6 +149,13 @@ Alpine.data('resourcesAdmin', () => ({
     form.querySelector('[name=name]').value = d.name;
     form.querySelector('[name=displayOrder]').value = d.order;
     form.querySelectorAll('[name=visibility]').forEach(r => { r.checked = r.value === d.visibility; });
+    // A group cannot become a child of itself or of one of its own subgroups.
+    const blocked = new Set((d.selfAndDescendants || '').split(',').filter(Boolean));
+    const parent = form.querySelector('[name=parentId]');
+    if (parent) {
+      parent.querySelectorAll('option').forEach(o => { o.disabled = o.value !== '' && blocked.has(o.value); });
+      parent.value = d.parent || '';
+    }
     document.getElementById('editGroupDelete').action = d.deleteUrl;
     document.getElementById('editGroupDeleteName').textContent = d.name;
   },

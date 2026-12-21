@@ -239,88 +239,17 @@
     </div>
 
     <div class="ui-accordion grouped-resource-accordion" id="groupedResourceAccordion" th:if="${viewIds.contains('timeline')}" th:unless="${#lists.size(groupedResources) == 0}" data-view="timeline">
-        <div class="ui-accordion-item mb-4" th:each="groupShell : ${groupedResources}"
-             th:attr="data-group-id=${groupShell.group.id}">
-            <h2 class="ui-accordion-header" th:id="'group-heading-' + ${groupShell.group.id}">
-                <div class="group-heading-row">
-                  <span class="group-header-content">
-                    <span class="font-semibold me-4">
-                                <span class="status-dot me-2 status-unknown" th:attr="data-group-indicator='true',data-group-id=${groupShell.group.id}" aria-hidden="true" title="Group status indicator"></span>
-                        <i class="me-2" data-icon="network" aria-hidden="true"></i>
-                        <a th:href="@{/groups/{id}(id=${groupShell.group.id})}" class="group-open-link no-underline"
-                           onclick="event.stopPropagation();"><span th:text="${groupShell.group.name}">Group Name</span></a>
-                        <a th:href="@{/groups/{id}(id=${groupShell.group.id})}" class="group-open-link no-underline ms-1"
-                           onclick="event.stopPropagation();" aria-label="Open group dashboard"><i class="" data-icon="arrow-up-right" aria-hidden="true"></i></a>
-                    </span>
-                    <span class="group-status-summary ms-auto">
-                        <span class="count-chip count-up" title="Up"><i data-icon="circle-check" aria-hidden="true"></i><span class="sr-only">Up: </span><b th:attr="data-group-counter='available',data-group-id=${groupShell.group.id}">0</b></span>
-                        <span class="count-chip count-down" title="Down"><i data-icon="octagon-alert" aria-hidden="true"></i><span class="sr-only">Down: </span><b th:attr="data-group-counter='not-available',data-group-id=${groupShell.group.id}">0</b></span>
-                        <span class="count-chip count-unknown" title="Unknown"><i data-icon="circle-help" aria-hidden="true"></i><span class="sr-only">Unknown: </span><b th:attr="data-group-counter='unknown',data-group-id=${groupShell.group.id}">0</b></span>
-                    </span>
-                  </span>
-                <button class="ui-btn ui-btn-link group-toggle" type="button" data-ui-toggle="collapse"
-                        th:attr="data-ui-target='#group-collapse-' + ${groupShell.group.id},aria-controls='group-collapse-' + ${groupShell.group.id}" aria-label="Toggle group resources"><i data-icon="chevron-down" aria-hidden="true"></i></button></div>
-            </h2>
-            <div class="ui-accordion-collapse ui-collapse is-open"
-                 th:id="'group-collapse-' + ${groupShell.group.id}"
-                 th:attr="aria-labelledby='group-heading-' + ${groupShell.group.id}">
-                <div class="ui-accordion-body p-0">
-                    <div class="resource-row p-4" th:each="resource : ${groupShell.resources}"
-                         th:attr="data-resource-id=${resource.id},data-group-id=${groupShell.group.id}">
-                        <div class="ui-grid items-center">
-                            <div class="md:col-span-3">
-                                <div class="flex items-center">
-                                    <span data-role="status-dot" class="status-dot me-2 status-unknown"></span>
-                                    <div>
-                                        <a th:href="@{/resources/{id}(id=${resource.id})}"
-                                           class="no-underline font-semibold"
-                                           th:text="${resource.name}">Resource Name</a>
-                                        <div class="resource-subline">
-                                            <small class="resource-type inline-flex items-center gap-1">
-                                                <th:block th:replace="~{fragments/resource-icon :: icon(${resource})}"></th:block>
-                                                <span th:text="${resource.resourceType}">TYPE</span>
-                                            </small>
-                                              <small th:if="${showResourceUrl}" class="text-muted ms-2 truncate inline-block" style="max-width:150px;"
-                                                   th:text="${resource.target}">target</small>
-                                        </div>
-                                        <div class="outage-inline-badge mt-1" hidden data-role="outage-badge">
-                                            <i class="me-1" data-icon="triangle-alert" aria-hidden="true"></i>
-                                            Active outage since
-                                            <span data-role="outage-since-counter" data-outage-start="">0s</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="md:col-span-7">
-                                <div class="timeline-wrapper">
-                                    <div class="timeline-container">
-                                        <span class="timeline-block-skeleton"></span>
-                                    </div>
-                                    <div class="timeline-labels flex justify-between items-center">
-                                        <small class="text-muted timeline-label-start" data-role="timeline-range-start" data-hours="24">--:--</small>
-                                        <small class="text-muted timeline-label-end">--:--</small>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="md:col-span-2 text-right resource-score">
-                                <span class="font-semibold resource-uptime">&ndash;</span>
-                                <br>
-                                <small class="text-muted">availability</small>
-                                <small class="text-muted block" data-role="resource-latency"></small>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+        <th:block th:each="groupShell : ${groupedResources}">
+            <th:block th:replace="~{fragments/group-accordion :: item(${groupShell})}"></th:block>
+        </th:block>
     </div>
 
     <div th:if="${viewIds.contains('cards')}" th:unless="${#lists.size(groupedResources) == 0}" data-view="cards" style="display: none;">
-        <div th:each="groupShell : ${groupedResources}" class="mb-6 resource-cards-group" th:attr="data-group-id=${groupShell.group.id}">
-            <h2 class="cards-group-heading"><i data-icon="network" aria-hidden="true"></i><a th:href="@{/groups/{id}(id=${groupShell.group.id})}" class="group-open-link no-underline" th:text="${groupShell.group.name}">Group Name</a><i class="text-muted" data-icon="arrow-up-right" aria-hidden="true"></i></h2>
+        <th:block th:each="groupShell : ${groupedResourcesFlat}" th:unless="${#lists.isEmpty(groupShell.resources)}"><div class="mb-6 resource-cards-group" th:attr="data-group-id=${groupShell.group.id}">
+            <h2 class="cards-group-heading"><i data-icon="network" aria-hidden="true"></i><a th:href="@{/groups/{id}(id=${groupShell.group.id})}" class="group-open-link no-underline" th:text="${groupShell.path}">Group Name</a><i class="text-muted" data-icon="arrow-up-right" aria-hidden="true"></i></h2>
             <div class="ui-grid resource-cards-grid resource-cards-grid-grouped gap-4">
                 <div th:each="resource : ${groupShell.resources}" class="sm:col-span-6 lg:col-span-4 xl:col-span-3"
-                     th:attr="data-resource-id=${resource.id},data-group-id=${groupShell.group.id}">
+                     th:attr="data-resource-id=${resource.id},data-group-id=${groupShell.group.id},data-group-path=${groupShell.pathIds}">
                     <div class="ui-card resource-card h-full border-0 shadow-sm status-unknown"
                         th:attr="data-resource-url=@{/resources/{id}(id=${resource.id})}">
                         <div class="ui-card-body flex flex-col">
@@ -352,20 +281,20 @@
                     </div>
                 </div>
             </div>
-        </div>
+        </div></th:block>
     </div>
 
     <div class="board-view" data-view="recorder" style="display: none;" th:if="${viewIds.contains('recorder')}">
         <th:block th:if="${!#lists.isEmpty(ungroupedResources)}"><th:block th:replace="~{fragments/board-views :: recorderGroup('Ungrouped', 'ungrouped', null, ${ungroupedResources})}"></th:block></th:block>
-        <th:block th:each="groupShell : ${groupedResources}"><th:block th:replace="~{fragments/board-views :: recorderGroup(${groupShell.group.name}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.resources})}"></th:block></th:block>
+        <th:block th:each="groupShell : ${groupedResourcesFlat}"><th:block th:replace="~{fragments/board-views :: recorderGroup(${groupShell.path}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.allResources})}"></th:block></th:block>
     </div>
     <div class="board-view" data-view="ledger" style="display: none;" th:if="${viewIds.contains('ledger')}">
         <th:block th:if="${!#lists.isEmpty(ungroupedResources)}"><th:block th:replace="~{fragments/board-views :: ledgerGroup('Ungrouped', 'ungrouped', null, ${ungroupedResources})}"></th:block></th:block>
-        <th:block th:each="groupShell : ${groupedResources}"><th:block th:replace="~{fragments/board-views :: ledgerGroup(${groupShell.group.name}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.resources})}"></th:block></th:block>
+        <th:block th:each="groupShell : ${groupedResourcesFlat}"><th:block th:replace="~{fragments/board-views :: ledgerGroup(${groupShell.path}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.allResources})}"></th:block></th:block>
     </div>
     <div class="board-view" data-view="grouplog" style="display: none;" th:if="${viewIds.contains('grouplog')}">
         <th:block th:if="${!#lists.isEmpty(ungroupedResources)}"><th:block th:replace="~{fragments/board-views :: logGroup('Ungrouped', 'ungrouped', null, ${ungroupedResources})}"></th:block></th:block>
-        <th:block th:each="groupShell : ${groupedResources}"><th:block th:replace="~{fragments/board-views :: logGroup(${groupShell.group.name}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.resources})}"></th:block></th:block>
+        <th:block th:each="groupShell : ${groupedResourcesFlat}"><th:block th:replace="~{fragments/board-views :: logGroup(${groupShell.path}, ${#strings.toString(groupShell.group.id)}, ${groupShell.group.id}, ${groupShell.allResources})}"></th:block></th:block>
     </div>
 
 <details class="instant-check-disclosure" th:if="${instantCheckEnabled}"><summary><i data-icon="zap" aria-hidden="true"></i> Run an instant check <span class="text-muted">Check a URL or image on demand</span><i data-icon="chevron-down" aria-hidden="true"></i></summary>

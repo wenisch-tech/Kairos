@@ -395,7 +395,7 @@ public class AdminController {
     public String embedSettings(Model model) {
         model.addAttribute("embedPolicy", embedSettingsService.getPolicy().name());
         model.addAttribute("embedAllowedOrigins", embedSettingsService.listAllowedOrigins());
-        model.addAttribute("resourceGroups", resourceGroupService.findAllOrdered());
+        model.addAttribute("resourceGroups", resourceGroupService.findAllHierarchical());
         return "admin/embed";
     }
 
@@ -517,10 +517,10 @@ public class AdminController {
     @GetMapping("/resources")
     public String resources(Model model) {
         List<MonitoredResource> resources = resourceService.findAll();
-        List<ResourceGroup> groups = resourceGroupService.findAllOrdered();
+        List<ResourceGroupService.GroupNode> groups = resourceGroupService.flatten();
 
         model.addAttribute("resources", resources);
-        model.addAttribute("resourceGroups", resourceGroupService.findAllOrdered());
+        model.addAttribute("resourceGroups", resourceGroupService.findAllHierarchical());
         model.addAttribute("groupVisibilityOptions", ResourceGroupVisibility.values());
         model.addAttribute("adminResourceGroups", buildAdminResourceGroups(resources, groups));
         model.addAttribute("resourceTypes", ResourceType.manuallyCreatable());
@@ -723,6 +723,7 @@ public class AdminController {
     public String addResourceGroup(@RequestParam String name,
                                    @RequestParam(defaultValue = "PUBLIC") ResourceGroupVisibility visibility,
                                    @RequestParam(defaultValue = "0") int displayOrder,
+                                   @RequestParam(required = false) Long parentId,
                                    RedirectAttributes redirectAttributes) {
         if (name == null || name.isBlank()) {
             redirectAttributes.addFlashAttribute("errorMessage", "Group name is required.");
@@ -733,6 +734,7 @@ public class AdminController {
                 .name(name.trim())
             .visibility(visibility == null ? ResourceGroupVisibility.PUBLIC : visibility)
                 .displayOrder(displayOrder)
+                .parent(resolveParent(parentId))
                 .build();
         resourceGroupService.save(group);
         redirectAttributes.addFlashAttribute("successMessage", "Group added: " + group.getName());
@@ -744,13 +746,23 @@ public class AdminController {
                                       @RequestParam String name,
                                       @RequestParam(defaultValue = "PUBLIC") ResourceGroupVisibility visibility,
                                       @RequestParam(defaultValue = "0") int displayOrder,
+                                      @RequestParam(required = false) Long parentId,
                                       RedirectAttributes redirectAttributes) {
         resourceGroupService.findById(id).ifPresent(group -> {
+            ResourceGroup previousParent = group.getParent();
+            String previousName = group.getName();
             group.setName(name);
             group.setVisibility(visibility == null ? ResourceGroupVisibility.PUBLIC : visibility);
             group.setDisplayOrder(displayOrder);
-            resourceGroupService.save(group);
-            redirectAttributes.addFlashAttribute("successMessage", "Group updated: " + group.getName());
+            group.setParent(resolveParent(parentId));
+            try {
+                resourceGroupService.save(group);
+                redirectAttributes.addFlashAttribute("successMessage", "Group updated: " + group.getName());
+            } catch (IllegalArgumentException ex) {
+                group.setParent(previousParent);
+                group.setName(previousName);
+                redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            }
         });
         return "redirect:/admin/resources";
     }
@@ -848,7 +860,7 @@ public class AdminController {
         return resourceService.findById(id)
                 .map(resource -> {
                     model.addAttribute("resource", resource);
-                    model.addAttribute("resourceGroups", resourceGroupService.findAllOrdered());
+                    model.addAttribute("resourceGroups", resourceGroupService.findAllHierarchical());
                     model.addAttribute("resourceTypes", ResourceType.manuallyCreatable());
                     return "admin/resource-edit";
                 })
@@ -1442,7 +1454,7 @@ public class AdminController {
     }
 
     private List<AdminResourceGroupViewModel> buildAdminResourceGroups(List<MonitoredResource> resources,
-                                                                        List<ResourceGroup> groups) {
+                                                                        List<ResourceGroupService.GroupNode> groups) {
         Map<Long, List<MonitoredResource>> byGroupId = new LinkedHashMap<>();
         Map<String, ResourceDiscovery> discoveryByManagedGroupName = new LinkedHashMap<>();
         List<MonitoredResource> ungrouped = new ArrayList<>();
@@ -1465,11 +1477,15 @@ public class AdminController {
 
         List<AdminResourceGroupViewModel> result = new ArrayList<>();
 
-        for (ResourceGroup group : groups) {
+        for (ResourceGroupService.GroupNode node : groups) {
+            ResourceGroup group = node.group();
             List<MonitoredResource> groupedResources = byGroupId.getOrDefault(group.getId(), new ArrayList<>());
             result.add(AdminResourceGroupViewModel.builder()
                     .groupId(group.getId())
                     .group(group)
+                    .depth(node.depth())
+                    .path(node.path())
+                    .descendantIds(collectDescendantIds(node))
                     .groupName(group.getName())
                     .ungrouped(false)
                     .resources(groupedResources)
@@ -1484,6 +1500,21 @@ public class AdminController {
                 .resources(ungrouped)
                 .build());
         return result;
+    }
+
+    private static String collectDescendantIds(ResourceGroupService.GroupNode node) {
+        List<String> ids = new ArrayList<>();
+        java.util.ArrayDeque<ResourceGroupService.GroupNode> stack = new java.util.ArrayDeque<>(node.children());
+        while (!stack.isEmpty()) {
+            ResourceGroupService.GroupNode current = stack.pop();
+            ids.add(String.valueOf(current.id()));
+            current.children().forEach(stack::push);
+        }
+        return String.join(",", ids);
+    }
+
+    private ResourceGroup resolveParent(Long parentId) {
+        return parentId == null ? null : resourceGroupService.findById(parentId).orElse(null);
     }
 
     private void refreshAuthenticationIfCurrentUser(Authentication authentication, AppUser updatedUser) {

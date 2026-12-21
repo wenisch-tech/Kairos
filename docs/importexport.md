@@ -15,6 +15,7 @@ The import/export workflow covers monitored resources only.
 
 - Resource groups, their visibility settings (`PUBLIC`, `AUTHENTICATED`, `HIDDEN`), and multi-group assignments are managed separately in **Admin -> Manage Resources**.
 - The YAML exchange format carries a single `groupName` field per resource for compatibility. On export, the first assigned group name is written. On import, the resource is linked to that one group (by name, creating it if needed). Multi-group assignments must be set up manually in the admin panel after import.
+- For resources in a **nested group**, the export additionally writes `groupPath`, the list of group names from the top-level group down to the resource's group (for example `[Production, EU]`). On import, `groupPath` takes precedence over `groupName`: missing groups are created below their parents. Files without `groupPath` (including files from older versions) are imported as before.
 
 ## Admin Workflow
 
@@ -117,6 +118,7 @@ Preferred fields in exported YAML:
 - `active`
 - `createdAt`
 - `groupName` *(first assigned group; single-group import only — see note above)*
+- `groupPath` *(optional; names from the top-level group down to the assigned group, only exported for nested groups)*
 
 Additionally, the importer tolerates some alternate names for compatibility:
 

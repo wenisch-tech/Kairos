@@ -26,6 +26,35 @@ public class ResourceGroup {
     @Builder.Default
     private ResourceGroupVisibility visibility = ResourceGroupVisibility.PUBLIC;
 
+    /** Parent group; {@code null} for a top-level group. */
+    @ManyToOne
+    @JoinColumn(name = "parent_id")
+    @EqualsAndHashCode.Exclude
+    @ToString.Exclude
+    private ResourceGroup parent;
+
+    /** Ids of this group and all of its ancestors; a resource in this group is indirectly in each of them. */
+    public java.util.Set<Long> getSelfAndAncestorIds() {
+        java.util.Set<Long> ids = new java.util.LinkedHashSet<>();
+        ResourceGroup current = this;
+        while (current != null && ids.add(current.getId())) {
+            current = current.getParent();
+        }
+        return ids;
+    }
+
+    /** Full path including all ancestors, e.g. {@code Production / EU / Databases}. */
+    public String getPath() {
+        StringBuilder path = new StringBuilder(name == null ? "" : name);
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+        ResourceGroup current = parent;
+        while (current != null && seen.add(current.getId())) {
+            path.insert(0, (current.getName() == null ? "" : current.getName()) + " / ");
+            current = current.getParent();
+        }
+        return path.toString();
+    }
+
     public ResourceGroupVisibility getVisibilityOrDefault() {
         return visibility == null ? ResourceGroupVisibility.PUBLIC : visibility;
     }

@@ -30,7 +30,7 @@
             <span aria-hidden="true">/</span>
             <a th:href="@{/groups/{id}(id=${group.id})}"
                th:title="${(summary != null ? summary.available : 0) + ' up, ' + (summary != null ? summary.down : 0) + ' down, ' + (summary != null ? summary.unknown : 0) + ' unknown in this group'}"
-               th:text="${group.name}">Group</a>
+               th:text="${group.path}">Group</a>
         </th:block>
         <span aria-hidden="true">/</span>
         <span aria-current="page" th:text="${vm.resource.name}">Resource</span>

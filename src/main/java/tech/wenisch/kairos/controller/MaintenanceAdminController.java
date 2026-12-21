@@ -136,7 +136,7 @@ public class MaintenanceAdminController {
     private String form(Model model, MaintenanceWindow window, boolean editMode) {
         model.addAttribute("window", window);
         model.addAttribute("editMode", editMode);
-        model.addAttribute("allGroups", resourceGroupService.findAllOrdered());
+        model.addAttribute("allGroups", resourceGroupService.findAllHierarchical());
         model.addAttribute("allResources", resourceService.findAll());
         model.addAttribute("recurrences", MaintenanceRecurrence.values());
         return "admin/maintenance-form";

@@ -88,6 +88,57 @@ class ResourceExchangeServiceTest {
     }
 
     @Test
+    void exportWritesGroupPathForNestedGroupsOnly() throws IOException {
+        ResourceGroup parent = new ResourceGroup();
+        parent.setId(1L);
+        parent.setName("Production");
+        ResourceGroup child = new ResourceGroup();
+        child.setId(2L);
+        child.setName("EU");
+        child.setParent(parent);
+        MonitoredResource nested = MonitoredResource.builder().name("Nested")
+                .resourceType(ResourceType.HTTP).target("https://a.example.com").build();
+        nested.getGroups().add(child);
+        when(resourceService.findAll()).thenReturn(List.of(nested));
+
+        String yaml = resourceExchangeService.exportResourcesAsYaml();
+
+        assertThat(yaml).contains("groupName: \"EU\"").contains("groupPath").contains("Production");
+
+        MonitoredResource flat = MonitoredResource.builder().name("Flat")
+                .resourceType(ResourceType.HTTP).target("https://b.example.com").build();
+        flat.getGroups().add(parent);
+        when(resourceService.findAll()).thenReturn(List.of(flat));
+        assertThat(resourceExchangeService.exportResourcesAsYaml()).doesNotContain("groupPath");
+    }
+
+    @Test
+    void importResolvesGroupPathAndKeepsLegacyGroupName() throws IOException {
+        ResourceGroup leaf = new ResourceGroup();
+        leaf.setName("EU");
+        when(resourceService.findAll()).thenReturn(List.of());
+        when(resourceService.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(resourceService.findOrCreateGroupByPath(List.of("Production", "EU"))).thenReturn(leaf);
+
+        String yaml = """
+                resources:
+                  - name: Nested
+                    resourceType: HTTP
+                    target: https://a.example.com
+                    groupName: EU
+                    groupPath: [Production, EU]
+                """;
+        MockMultipartFile file = new MockMultipartFile("file", "import.yml", "text/yaml",
+                yaml.getBytes(StandardCharsets.UTF_8));
+
+        ResourceExchangeService.ImportResult result = resourceExchangeService.importResourcesFromYaml(file);
+
+        assertThat(result.getImported()).isEqualTo(1);
+        verify(resourceService).findOrCreateGroupByPath(List.of("Production", "EU"));
+        verify(resourceService, never()).findOrCreateGroupByName(any());
+    }
+
+    @Test
     void exportReturnsEmptyResourcesListWhenNoneExist() throws IOException {
         when(resourceService.findAll()).thenReturn(List.of());
 

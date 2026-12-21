@@ -99,7 +99,7 @@
                                 <label class="ui-form-label" for="scopedGroupIds">Groups</label>
                                 <select class="ui-form-select" id="scopedGroupIds" name="scopedGroupIds" multiple size="8"
                                         :disabled="scope !== 'SCOPED'">
-                                    <option th:each="g : ${allGroups}" th:value="${g.id}" th:text="${g.name}"
+                                    <option th:each="g : ${allGroups}" th:value="${g.id}" th:text="${g.path}"
                                             th:selected="${window.scopedGroups != null and #lists.contains(window.scopedGroups.![id], g.id)}">Group</option>
                                 </select>
                             </div>
@@ -111,7 +111,7 @@
                                             th:selected="${window.scopedResources != null and #lists.contains(window.scopedResources.![id], r.id)}">Resource</option>
                                 </select>
                             </div>
-                            <div class="ui-form-text md:col-span-12">Hold Ctrl/⌘ to select several. A resource is covered if it or any of its groups is selected.</div>
+                            <div class="ui-form-text md:col-span-12">Hold Ctrl/⌘ to select several. A resource is covered if it, any of its groups or a parent of one of its groups is selected.</div>
                         </div>
 
                         <div class="flex gap-2">

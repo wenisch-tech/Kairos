@@ -33,7 +33,18 @@ Single resources have the same pause/resume and delete buttons on their row.
 
 ## Groups
 
-The pencil in a group header opens the group dialog: name, **visibility** and **order** on the landing page. Deleting a group does not delete its resources; they lose that group (and become ungrouped if it was their only one). Groups created by a discovery service are marked *Discovery* and offer sync, edit and delete for the service.
+The pencil in a group header opens the group dialog: name, **visibility** and **order** on the landing page. Deleting a group does not delete its resources; they lose that group (and become ungrouped if it was their only one). Its subgroups are not deleted either: they move up to the parent of the deleted group (or become top-level groups).
+
+### Nested groups
+
+A group can have a **parent group** (choose it in the group dialog), so you can build hierarchies such as *Production / EU / Databases*. Nesting has no depth limit; a group cannot be moved below itself or one of its own subgroups.
+
+- A resource is assigned to a group directly; it counts towards every ancestor of that group as well. The counters and status dot of a parent group on the landing page roll up all subgroups (a resource is counted once).
+- On the landing page, subgroups appear as collapsible sections inside their parent. The card view and the board views list each group by its full path. In the board views a parent group lists the resources of all its subgroups too.
+- The group page (`/groups/{id}`) shows a breadcrumb, links to the direct subgroups and the resources of the group and all subgroups. The embed widget for a group (`/embed/status?groupId=`) covers the subtree as well.
+- **Visibility is inherited and can only be restricted:** a subgroup is never more visible than its parent. The most restrictive setting along the chain applies, so hiding a group hides everything below it.
+- Maintenance windows and notification policies scoped to a group also cover its subgroups.
+- On the resources admin page, subgroups are indented below their parent. Resources are still moved with drag and drop; groups are moved by changing their parent in the group dialog. Groups created by a discovery service are marked *Discovery* and offer sync, edit and delete for the service.
 
 ## Editing a resource
 

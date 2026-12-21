@@ -18,4 +18,4 @@ Invalid specs are rejected by the edit form and by `POST /api/resources` (HTTP 4
 
 ## Maintenance windows
 
-Under **Admin → Maintenance** you can schedule windows (one-off, daily or weekly) for all resources, selected groups or selected resources. During a window checks are recorded as *unknown* with error code `MAINTENANCE`; no outages are opened, no notifications are sent and uptime is not affected. Recurrence is evaluated in the configured display time zone. The dashboard shows a banner for ongoing windows, limited to those affecting resources the visitor can see.
+Under **Admin → Maintenance** you can schedule windows (one-off, daily or weekly) for all resources, selected groups (including their subgroups) or selected resources. During a window checks are recorded as *unknown* with error code `MAINTENANCE`; no outages are opened, no notifications are sent and uptime is not affected. Recurrence is evaluated in the configured display time zone. The dashboard shows a banner for ongoing windows, limited to those affecting resources the visitor can see.

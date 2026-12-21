@@ -121,6 +121,25 @@ class MaintenanceWindowServiceTest {
     }
 
     @Test
+    void scopedWindowAlsoCoversResourcesInSubgroups() {
+        ResourceGroup parent = new ResourceGroup();
+        parent.setId(5L);
+        ResourceGroup child = new ResourceGroup();
+        child.setId(6L);
+        child.setParent(parent);
+        MonitoredResource inChild = MonitoredResource.builder().id(1L).build();
+        inChild.getGroups().add(child);
+
+        MaintenanceWindow w = window(NOW, NOW.plusHours(1), MaintenanceRecurrence.NONE);
+        w.setScopeType(NotificationScopeType.SCOPED);
+        w.setScopedGroups(Set.of(parent));
+        when(windows.findByActiveTrue()).thenReturn(List.of(w));
+        when(resources.findById(1L)).thenReturn(Optional.of(inChild));
+
+        assertThat(service.findActiveFor(inChild)).contains(w);
+    }
+
+    @Test
     void windowOutsideItsTimeIsIgnored() {
         when(windows.findByActiveTrue()).thenReturn(List.of(window(NOW.plusDays(1), NOW.plusDays(2), MaintenanceRecurrence.NONE)));
         assertThat(service.findActiveFor(MonitoredResource.builder().id(1L).build())).isEmpty();

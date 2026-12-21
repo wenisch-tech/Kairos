@@ -105,23 +105,14 @@ public class HomeController {
                 .toList();
 
         List<MonitoredResource> ungroupedResources = new ArrayList<>();
-        Map<Long, ResourceGroup> groupsById = new LinkedHashMap<>();
-        Map<Long, List<MonitoredResource>> groupedResourceMap = new LinkedHashMap<>();
-
         for (MonitoredResource resource : resources) {
             if (resource.getGroups().isEmpty()) {
                 ungroupedResources.add(resource);
-            } else {
-                for (ResourceGroup group : resource.getGroups()) {
-                    groupsById.putIfAbsent(group.getId(), group);
-                    groupedResourceMap.computeIfAbsent(group.getId(), ignored -> new ArrayList<>()).add(resource);
-                }
             }
         }
 
-        List<DashboardGroupShell> groupedResources = groupedResourceMap.entrySet().stream()
-                .map(entry -> new DashboardGroupShell(groupsById.get(entry.getKey()), entry.getValue()))
-                .toList();
+        List<DashboardGroupShell> groupedResources = buildGroupShells(resources, authenticated);
+        List<DashboardGroupShell> groupedResourcesFlat = flattenShells(groupedResources);
 
         boolean allowPublicAdd = isPublicAddAllowed();
         boolean allowResourceSubmit = allowPublicAdd || authenticated;
@@ -130,7 +121,7 @@ public class HomeController {
             .findFirst()
             .orElse(10);
         int availabilityPercentageScale = availabilityFormattingService.getConfiguredDecimalPlaces();
-        String autoDashboardView = groupedResources.size() >= dashboardAutoGroupThreshold ? "grouplog" : "timeline";
+        String autoDashboardView = groupedResourcesFlat.size() >= dashboardAutoGroupThreshold ? "grouplog" : "timeline";
         boolean admin = authentication != null && authentication.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
         DashboardViewService.Resolved dashboardViews = dashboardViewService.resolve(admin, autoDashboardView);
@@ -144,7 +135,7 @@ public class HomeController {
             if (!ungroupedResources.isEmpty()) {
                 byGroupKey.put("ungrouped", ungroupedResources);
             }
-            groupedResources.forEach(shell -> byGroupKey.put(String.valueOf(shell.getGroup().getId()), shell.getResources()));
+            groupedResourcesFlat.forEach(shell -> byGroupKey.put(String.valueOf(shell.getGroup().getId()), shell.getAllResources()));
             DashboardBoardService.Board board = dashboardBoardService.build(resources, byGroupKey,
                     availabilityFormattingService.getConfiguredDecimalPlaces());
             model.addAttribute("boardFacts", board.facts());
@@ -154,6 +145,7 @@ public class HomeController {
         model.addAttribute("totalResourceCount", resources.size());
         model.addAttribute("ungroupedResources", ungroupedResources);
         model.addAttribute("groupedResources", groupedResources);
+        model.addAttribute("groupedResourcesFlat", groupedResourcesFlat);
         model.addAttribute("initialDashboardViewMode", initialDashboardViewMode);
         addFaviconVersions(model, authentication);
         model.addAttribute("announcements", announcementService.findAllActiveForPublicView());
@@ -207,7 +199,7 @@ public class HomeController {
         }
 
         boolean authenticated = isAuthenticated(authentication);
-        ResourceGroupVisibility groupVisibility = group.getVisibilityOrDefault();
+        ResourceGroupVisibility groupVisibility = resourceGroupService.effectiveVisibility(group);
         if (groupVisibility == ResourceGroupVisibility.AUTHENTICATED && !authenticated) {
             return "redirect:/login";
         }
@@ -216,11 +208,17 @@ public class HomeController {
             return "redirect:/";
         }
 
+        // The group page lists the resources of the group and of all its subgroups.
+        java.util.Set<Long> scopeGroupIds = resourceGroupService.withDescendantIds(id);
         List<MonitoredResource> groupResources = resourceService.findAllActive().stream()
-                .filter(resource -> resource.getGroups().stream().anyMatch(g -> g.getId().equals(id)))
+                .filter(resource -> resource.getGroups().stream().anyMatch(g -> scopeGroupIds.contains(g.getId())))
                 .filter(resource -> isVisibleByGroupPolicy(resource, authenticated))
                 .toList();
 
+        model.addAttribute("groupBreadcrumb", resourceGroupService.ancestors(group));
+        model.addAttribute("subGroups", resourceGroupService.children(id).stream()
+                .filter(sub -> isGroupVisibleByPolicy(sub, authenticated))
+                .toList());
         model.addAttribute("group", group);
         model.addAttribute("totalResourceCount", groupResources.size());
         model.addAttribute("groupResources", groupResources);
@@ -315,8 +313,9 @@ public class HomeController {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN);
             }
 
+            java.util.Set<Long> embedScopeGroupIds = resourceGroupService.withDescendantIds(groupId);
             List<MonitoredResource> groupResources = resourceService.findAllActive().stream()
-                    .filter(resource -> resource.getGroups().stream().anyMatch(g -> g.getId().equals(groupId)))
+                    .filter(resource -> resource.getGroups().stream().anyMatch(g -> embedScopeGroupIds.contains(g.getId())))
                     .filter(resource -> isVisibleByGroupPolicy(resource, authenticated))
                     .toList();
 
@@ -737,29 +736,75 @@ public class HomeController {
                 && !(authentication instanceof AnonymousAuthenticationToken);
     }
 
-    private boolean isVisibleByGroupPolicy(MonitoredResource resource, boolean authenticated) {
-        if (resource.getGroups().isEmpty()) {
-            return true;
+    /**
+     * Builds the visible group hierarchy for the landing page. A group is shown when its effective
+     * visibility allows it and it (or one of its subgroups) contains at least one visible resource.
+     */
+    private List<DashboardGroupShell> buildGroupShells(List<MonitoredResource> visibleResources, boolean authenticated) {
+        Map<Long, List<MonitoredResource>> direct = new LinkedHashMap<>();
+        for (MonitoredResource resource : visibleResources) {
+            for (ResourceGroup group : resource.getGroups()) {
+                if (resourceGroupService.isVisible(group, authenticated)) {
+                    direct.computeIfAbsent(group.getId(), ignored -> new ArrayList<>()).add(resource);
+                }
+            }
         }
-        // Most-permissive rule: take the least-restrictive visibility across all groups.
-        ResourceGroupVisibility effective = resource.getGroups().stream()
-                .map(ResourceGroup::getVisibilityOrDefault)
-                .min(Comparator.comparingInt(ResourceGroupVisibility::ordinal))
-                .orElse(ResourceGroupVisibility.PUBLIC);
-        return switch (effective) {
-            case PUBLIC -> true;
-            case AUTHENTICATED -> authenticated;
-            case HIDDEN -> false;
-        };
+        List<DashboardGroupShell> roots = new ArrayList<>();
+        for (ResourceGroupService.GroupNode node : resourceGroupService.tree()) {
+            DashboardGroupShell shell = buildShell(node, null, direct, authenticated);
+            if (shell != null) {
+                roots.add(shell);
+            }
+        }
+        return roots;
+    }
+
+    private DashboardGroupShell buildShell(ResourceGroupService.GroupNode node, String parentPathIds,
+                                           Map<Long, List<MonitoredResource>> direct, boolean authenticated) {
+        if (!resourceGroupService.isVisible(node.group(), authenticated)) {
+            return null;
+        }
+        List<MonitoredResource> own = direct.getOrDefault(node.id(), List.of());
+        String pathIds = parentPathIds == null ? String.valueOf(node.id()) : parentPathIds + "," + node.id();
+        List<DashboardGroupShell> children = new ArrayList<>();
+        for (ResourceGroupService.GroupNode child : node.children()) {
+            DashboardGroupShell childShell = buildShell(child, pathIds, direct, authenticated);
+            if (childShell != null) {
+                children.add(childShell);
+            }
+        }
+        if (own.isEmpty() && children.isEmpty()) {
+            return null;
+        }
+        Map<Long, MonitoredResource> all = new LinkedHashMap<>();
+        own.forEach(r -> all.put(r.getId(), r));
+        children.forEach(c -> c.getAllResources().forEach(r -> all.putIfAbsent(r.getId(), r)));
+
+        DashboardGroupShell shell = new DashboardGroupShell(node.group(), own);
+        shell.setChildren(children);
+        shell.setAllResources(new ArrayList<>(all.values()));
+        shell.setDepth(node.depth());
+        shell.setPath(node.path());
+        shell.setPathIds(pathIds);
+        return shell;
+    }
+
+    /** Depth-first list (parents before their subgroups). */
+    private static List<DashboardGroupShell> flattenShells(List<DashboardGroupShell> roots) {
+        List<DashboardGroupShell> flat = new ArrayList<>();
+        for (DashboardGroupShell shell : roots) {
+            flat.add(shell);
+            flat.addAll(flattenShells(shell.getChildren()));
+        }
+        return flat;
+    }
+
+    private boolean isVisibleByGroupPolicy(MonitoredResource resource, boolean authenticated) {
+        return resourceGroupService.isVisible(resource, authenticated);
     }
 
     private boolean isGroupVisibleByPolicy(ResourceGroup group, boolean authenticated) {
-        ResourceGroupVisibility visibility = group.getVisibilityOrDefault();
-        return switch (visibility) {
-            case PUBLIC -> true;
-            case AUTHENTICATED -> authenticated;
-            case HIDDEN -> false;
-        };
+        return resourceGroupService.isVisible(group, authenticated);
     }
 
     private Map<Long, GroupStatusSummary> buildGroupStatusSummaries(MonitoredResource detailResource, boolean authenticated) {

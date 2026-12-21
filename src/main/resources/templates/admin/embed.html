@@ -27,7 +27,7 @@
                             <label for="embedScope" class="ui-form-label">Widget scope</label>
                             <select id="embedScope" class="ui-form-select" onchange="updateEmbedGenerator()">
                                 <option value="">All resources</option>
-                                <option th:each="group : ${resourceGroups}" th:value="${group.id}" th:text="${group.name}">Group</option>
+                                <option th:each="group : ${resourceGroups}" th:value="${group.id}" th:text="${group.path}">Group</option>
                             </select>
                         </div>
                         <div class="md:col-span-3">

@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import tech.wenisch.kairos.entity.MonitoredResource;
+import tech.wenisch.kairos.entity.ResourceGroup;
 import tech.wenisch.kairos.entity.ResourceType;
 
 import java.io.IOException;
@@ -118,7 +119,15 @@ public class ResourceExchangeService {
 
             String groupName = firstText(node, "groupName", "group");
             resource.getGroups().clear();
-            if (groupName != null && !groupName.isBlank()) {
+            List<String> groupPath = new java.util.ArrayList<>();
+            if (node.path("groupPath").isArray()) {
+                node.path("groupPath").forEach(segment -> groupPath.add(segment.asText("")));
+            }
+            ResourceGroup pathGroup = groupPath.isEmpty() ? null : resourceService.findOrCreateGroupByPath(groupPath);
+            if (pathGroup != null) {
+                // Nested groups: 'groupPath' lists the names from the top-level group down to the group itself.
+                resource.getGroups().add(pathGroup);
+            } else if (groupName != null && !groupName.isBlank()) {
                 // Keep YAML compatibility simple by importing group names as plain labels when available.
                 resource.getGroups().add(resourceService.findOrCreateGroupByName(groupName.trim()));
             }
@@ -189,6 +198,16 @@ public class ResourceExchangeService {
         node.put("displayOrder", resource.getDisplayOrder());
         node.put("groupName", resource.getGroups().isEmpty() ? null
                 : resource.getGroups().iterator().next().getName());
+        if (!resource.getGroups().isEmpty() && resource.getGroups().iterator().next().getParent() != null) {
+            // Only written for nested groups, so files of flat setups stay unchanged.
+            java.util.List<String> names = new java.util.ArrayList<>();
+            ResourceGroup group = resource.getGroups().iterator().next();
+            java.util.Set<Long> seen = new java.util.HashSet<>();
+            for (ResourceGroup g = group; g != null && seen.add(g.getId()); g = g.getParent()) {
+                names.add(0, g.getName());
+            }
+            node.put("groupPath", names);
+        }
         node.put("createdAt", resource.getCreatedAt() != null ? resource.getCreatedAt().toString() : null);
         return node;
     }

@@ -1371,14 +1371,12 @@ function applyResourceStatusFilter() {
 
     const visibleRowGroupIds = new Set();
     document.querySelectorAll('.resource-row[data-group-id]:not([hidden])').forEach(function(row) {
-        const groupId = row.getAttribute('data-group-id');
-        if (groupId) {
-            visibleRowGroupIds.add(groupId);
-        }
+        groupPathIds(row).forEach(function(groupId) { visibleRowGroupIds.add(groupId); });
     });
 
     const visibleCardGroupIds = new Set();
     document.querySelectorAll('[data-view="cards"] [data-resource-id][data-group-id]:not([hidden])').forEach(function(card) {
+        // Cards are listed per group (not nested), so only the card's own group counts here.
         const groupId = card.getAttribute('data-group-id');
         if (groupId) {
             visibleCardGroupIds.add(groupId);
@@ -2237,6 +2235,17 @@ function formatCheckedAtShort(checkedAt) {
     return spaceIdx >= 0 ? checkedAt.substring(spaceIdx + 1) : checkedAt;
 }
 
+// A row of a nested group carries data-group-path="<root id>,...,<own id>" so that it also counts
+// towards every ancestor group. Without the attribute it only belongs to its own group.
+function groupPathIds(element) {
+    const path = element.getAttribute('data-group-path');
+    if (path) {
+        return path.split(',').filter(Boolean);
+    }
+    const groupId = element.getAttribute('data-group-id');
+    return groupId ? [groupId] : [];
+}
+
 function refreshAllGroupCounters() {
     const groups = document.querySelectorAll('[data-group-id]');
     const uniqueGroupIds = new Set();
@@ -2244,28 +2253,25 @@ function refreshAllGroupCounters() {
 
     const countedResources = new Set();
     document.querySelectorAll('[data-resource-id][data-group-id]').forEach(function(row) {
-        const groupId = row.getAttribute('data-group-id');
-        if (!groupId) {
-            return;
-        }
-        // The same resource is rendered once per view; count it once per group.
-        const key = groupId + ':' + row.getAttribute('data-resource-id');
-        if (countedResources.has(key)) {
-            return;
-        }
-        countedResources.add(key);
-
-        if (!countsByGroup.has(groupId)) {
-            countsByGroup.set(groupId, {
-                available: 0,
-                'not-available': 0,
-                unknown: 0
-            });
-        }
-
-        const counts = countsByGroup.get(groupId);
         const status = normalizeStatus(row.getAttribute('data-resource-status'));
-        counts[status] += 1;
+        groupPathIds(row).forEach(function(groupId) {
+            // The same resource is rendered once per view (and may sit in several subgroups of one
+            // parent); count it once per group.
+            const key = groupId + ':' + row.getAttribute('data-resource-id');
+            if (countedResources.has(key)) {
+                return;
+            }
+            countedResources.add(key);
+
+            if (!countsByGroup.has(groupId)) {
+                countsByGroup.set(groupId, {
+                    available: 0,
+                    'not-available': 0,
+                    unknown: 0
+                });
+            }
+            countsByGroup.get(groupId)[status] += 1;
+        });
     });
 
     groups.forEach(function(element) {
