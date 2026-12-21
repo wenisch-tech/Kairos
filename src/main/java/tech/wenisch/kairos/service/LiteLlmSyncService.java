@@ -93,8 +93,11 @@ public class LiteLlmSyncService {
 
         // Network call happens outside of any DB transaction.
         List<ModelHealth> models;
+        Long latencyMs;
         try {
+            long startedNanos = System.nanoTime();
             HttpResponse<String> response = fetchHealth(baseUrl, discovery);
+            latencyMs = (System.nanoTime() - startedNanos) / 1_000_000;
             if (response.statusCode() == 401 || response.statusCode() == 403) {
                 throw new IllegalStateException("LiteLLM rejected the credentials (HTTP " + response.statusCode()
                         + "). Add a bearer token for this URL under Resource Discovery > LITELLM.");
@@ -111,10 +114,15 @@ public class LiteLlmSyncService {
         }
 
         List<ModelHealth> finalModels = models;
-        transactionTemplate.executeWithoutResult(status -> applyHealth(discovery, baseUrl, finalModels));
+        transactionTemplate.executeWithoutResult(status -> applyHealth(discovery, baseUrl, finalModels, latencyMs));
     }
 
-    private void applyHealth(ResourceDiscovery discovery, String baseUrl, List<ModelHealth> models) {
+    /**
+     * @param latencyMs round-trip time of the {@code /health} request. LiteLLM probes all models
+     *                  within that single call and does not report per-model timings, so every
+     *                  model of this sync shares the same value.
+     */
+    private void applyHealth(ResourceDiscovery discovery, String baseUrl, List<ModelHealth> models, Long latencyMs) {
         ResourceGroup group = resourceDiscoveryManagementService.findOrCreateManagedGroup(discovery);
         Map<String, MonitoredResource> existing = existingByTarget(group);
         Set<String> desired = new HashSet<>();
@@ -146,7 +154,7 @@ public class LiteLlmSyncService {
             }
             MonitoredResource saved = resourceService.save(resource);
             recordResult(saved, model.healthy() ? CheckStatus.AVAILABLE : CheckStatus.NOT_AVAILABLE,
-                    model.message(), model.healthy() ? null : "LITELLM_UNHEALTHY");
+                    model.message(), model.healthy() ? null : "LITELLM_UNHEALTHY", latencyMs);
             displayOrder++;
         }
 
@@ -167,17 +175,19 @@ public class LiteLlmSyncService {
         ResourceGroup group = resourceDiscoveryManagementService.findOrCreateManagedGroup(discovery);
         CheckStatus status = CheckFailureClassifier.resolveStatus(cause);
         for (MonitoredResource resource : existingByTarget(group).values()) {
-            recordResult(resource, status, "LiteLLM health check failed: " + reason, "LITELLM_UNREACHABLE");
+            recordResult(resource, status, "LiteLLM health check failed: " + reason, "LITELLM_UNREACHABLE", null);
         }
     }
 
-    private void recordResult(MonitoredResource resource, CheckStatus status, String message, String errorCode) {
+    private void recordResult(MonitoredResource resource, CheckStatus status, String message, String errorCode,
+            Long latencyMs) {
         CheckResult saved = checkResultRepository.save(CheckResult.builder()
                 .resource(resource)
                 .status(status)
                 .checkedAt(applicationTimeService.now())
                 .message(truncate(message))
                 .errorCode(errorCode)
+                .latencyMs(latencyMs)
                 .build());
         metricsService.recordCheckResult(saved);
         outageService.evaluate(resource);

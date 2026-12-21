@@ -142,6 +142,8 @@ oc annotate route <route-name> -n <namespace> kairos.wenisch.tech/scrape-
 
 Each sync also records a check result per model (`healthy_endpoints` -> available, `unhealthy_endpoints` -> not available, with LiteLLM's error as message), so history, uptime, outages and notifications work like for any other resource. If the proxy itself cannot be reached or rejects the token, all of its models are recorded as not available. Models that disappear from the health report are removed.
 
+The latency recorded for each model is the round-trip time of the `/health` request. LiteLLM probes all models within that one call and does not report per-model timings, so all models of a sync share the same value (roughly the time of the slowest model).
+
 Notes:
 
 - `/health` makes a live request to every configured model, so keep the sync interval reasonable (default 5 minutes; the request timeout is 120 seconds).
