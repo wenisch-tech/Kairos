@@ -2,7 +2,7 @@ replicaCount: 1
 image:
   registry: ghcr.io
   repository: wenisch-tech/kairos
-  tag: 2.30.2
+  tag: 2.31.0
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 # Leave empty to derive the strategy from `persistence.enabled`:

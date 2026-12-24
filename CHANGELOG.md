@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.31.0 - 2026-12-24
+
+## [2.31.0](https://github.com/wenisch-tech/Kairos/compare/v2.30.2...v2.31.0) (2026-12-24)
+
+
+### Features
+
+* added support for HA with vaultkey ([8c409d1](https://github.com/wenisch-tech/Kairos/commit/8c409d1cea911865682e18e3b847954786c7b2c9))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.31.0
+
+
 ## v2.30.2 - 2026-12-24
 
 ### [2.30.2](https://github.com/wenisch-tech/Kairos/compare/v2.30.1...v2.30.2) (2026-12-24)
