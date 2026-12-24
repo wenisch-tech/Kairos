@@ -1,5 +1,20 @@
 # Changelog
 
+## v2.30.2 - 2026-12-24
+
+### [2.30.2](https://github.com/wenisch-tech/Kairos/compare/v2.30.1...v2.30.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* deps update ([1f5bae6](https://github.com/wenisch-tech/Kairos/commit/1f5bae67a57e6a4fe1515dd015347ca9c893588f))
+* improved threading behavior ([124c8d6](https://github.com/wenisch-tech/Kairos/commit/124c8d697f0505068435b97534fdb924a384d881))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.30.2
+
+
 ## v2.30.1 - 2026-12-24
 
 ### [2.30.1](https://github.com/wenisch-tech/Kairos/compare/v2.30.0...v2.30.1) (2026-12-24)
