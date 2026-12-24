@@ -80,6 +80,8 @@ import org.springframework.web.client.RestClient;
 @EnableWebSecurity
 @Slf4j
 public class SecurityConfig {
+    private static final java.time.Duration OIDC_HTTP_TIMEOUT = java.time.Duration.ofSeconds(15);
+
 
     @Value("${OIDC_ENABLED:false}")
     private boolean oidcEnabled;
@@ -360,7 +362,7 @@ public class SecurityConfig {
         String metadataUrl = (oidcIssuerUri.endsWith("/") ? oidcIssuerUri : oidcIssuerUri + "/")
                 + ".well-known/openid-configuration";
         Map<String, Object> configuration = RestClient.builder()
-                .requestFactory(new JdkClientHttpRequestFactory(insecureHttpClient()))
+                .requestFactory(insecureRequestFactory())
                 .build()
                 .get()
                 .uri(metadataUrl)
@@ -380,7 +382,7 @@ public class SecurityConfig {
             // Rebuild with the same converters/error handler as the default RestClient,
             // only swapping the request factory - setRestClient() replaces it wholesale.
             tokenClient.setRestClient(RestClient.builder()
-                    .requestFactory(new JdkClientHttpRequestFactory(insecureHttpClient()))
+                    .requestFactory(insecureRequestFactory())
                     .configureMessageConverters(converters -> converters.addCustomConverter(new OAuth2AccessTokenResponseHttpMessageConverter()))
                     .defaultStatusHandler(new OAuth2ErrorResponseErrorHandler())
                     .build());
@@ -399,9 +401,16 @@ public class SecurityConfig {
     }
 
     private RestTemplate insecureRestTemplate() {
-        RestTemplate restTemplate = new RestTemplate(new JdkClientHttpRequestFactory(insecureHttpClient()));
+        RestTemplate restTemplate = new RestTemplate(insecureRequestFactory());
         restTemplate.setErrorHandler(new OAuth2ErrorResponseErrorHandler());
         return restTemplate;
+    }
+
+    /** Without a read timeout an unresponsive identity provider would block login requests indefinitely. */
+    private JdkClientHttpRequestFactory insecureRequestFactory() {
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(insecureHttpClient());
+        factory.setReadTimeout(OIDC_HTTP_TIMEOUT);
+        return factory;
     }
 
     private HttpClient insecureHttpClient() {
@@ -427,6 +436,7 @@ public class SecurityConfig {
             return HttpClient.newBuilder()
                     .sslContext(sslContext)
                     .sslParameters(sslParameters)
+                    .connectTimeout(OIDC_HTTP_TIMEOUT)
                     .build();
         } catch (GeneralSecurityException exception) {
             throw new IllegalStateException("Unable to configure OIDC TLS verification bypass", exception);

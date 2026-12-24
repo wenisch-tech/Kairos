@@ -18,6 +18,9 @@ import java.util.Properties;
 @Slf4j
 public class EmailNotificationService {
 
+    /** Upper bound for connecting to, writing to and reading from the SMTP server. */
+    static final String SMTP_TIMEOUT_MS = "15000";
+
     private final ApplicationTimeService applicationTimeService;
 
     public void sendOutageNotification(NotificationProvider provider, NotificationEvent event,
@@ -63,7 +66,7 @@ public class EmailNotificationService {
         }
     }
 
-    private JavaMailSenderImpl buildMailSender(NotificationProvider provider) {
+    JavaMailSenderImpl buildMailSender(NotificationProvider provider) {
         JavaMailSenderImpl sender = new JavaMailSenderImpl();
         sender.setHost(provider.getSmtpHost());
         sender.setPort(provider.getSmtpPort() != null ? provider.getSmtpPort() : 587);
@@ -77,6 +80,13 @@ public class EmailNotificationService {
         boolean useTls = Boolean.TRUE.equals(provider.getSmtpUseTls());
         props.put("mail.smtp.auth", provider.getSmtpUsername() != null && !provider.getSmtpUsername().isBlank());
         props.put("mail.smtp.starttls.enable", useTls);
+        // JavaMail waits forever by default. A mail server that silently drops packets would otherwise
+        // block the thread that reports the outage, together with the database connection it holds.
+        for (String protocol : new String[] {"smtp", "smtps"}) {
+            props.put("mail." + protocol + ".connectiontimeout", SMTP_TIMEOUT_MS);
+            props.put("mail." + protocol + ".timeout", SMTP_TIMEOUT_MS);
+            props.put("mail." + protocol + ".writetimeout", SMTP_TIMEOUT_MS);
+        }
         return sender;
     }
 
