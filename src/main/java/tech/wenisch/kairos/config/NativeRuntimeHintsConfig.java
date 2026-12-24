@@ -76,6 +76,17 @@ public class NativeRuntimeHintsConfig {
             registerExpressionHelper(hints, Numbers.class);
             registerExpressionHelper(hints, Strings.class);
             registerExpressionHelper(hints, Temporals.class);
+            // Templates call methods (contains, get, size, ...) on the collections held by the model.
+            // SpEL resolves them reflectively, which needs metadata for the concrete JDK types.
+            registerExpressionHelper(hints, java.util.Collection.class);
+            registerExpressionHelper(hints, java.util.List.class);
+            registerExpressionHelper(hints, java.util.Set.class);
+            registerExpressionHelper(hints, java.util.Map.class);
+            registerExpressionHelper(hints, java.util.ArrayList.class);
+            registerExpressionHelper(hints, java.util.HashSet.class);
+            registerExpressionHelper(hints, java.util.LinkedHashSet.class);
+            registerExpressionHelper(hints, java.util.HashMap.class);
+            registerExpressionHelper(hints, java.util.LinkedHashMap.class);
             registerTemplateModels(hints,
                 AdminResourceGroupViewModel.class,
                 AnnouncementDTO.class,
