@@ -1,5 +1,6 @@
 package tech.wenisch.kairos.service;
 
+import tech.wenisch.kairos.ha.LocalClusterCoordinator;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -30,7 +31,7 @@ class CheckHistoryRetentionServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(applicationTimeService.now()).thenReturn(LocalDateTime.of(2026, 6, 19, 12, 0));
-        service = new CheckHistoryRetentionService(checkResultRepository, resourceTypeConfigRepository, applicationTimeService);
+        service = new CheckHistoryRetentionService(checkResultRepository, resourceTypeConfigRepository, applicationTimeService, new LocalClusterCoordinator());
     }
 
     @Test

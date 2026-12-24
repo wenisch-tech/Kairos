@@ -1,7 +1,9 @@
 package tech.wenisch.kairos.service;
 
 import java.util.List;
+import java.time.Duration;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -24,6 +26,9 @@ import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.ResourceDiscovery;
 import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.entity.ResourceTypeConfig;
+import tech.wenisch.kairos.ha.ClusterCoordinator;
+import tech.wenisch.kairos.ha.ClusterLock;
+import tech.wenisch.kairos.ha.LeaderChangedEvent;
 import tech.wenisch.kairos.repository.DiscoveryServiceConfigRepository;
 import tech.wenisch.kairos.repository.MonitoredResourceRepository;
 import tech.wenisch.kairos.repository.ResourceDiscoveryRepository;
@@ -51,6 +56,12 @@ public class CheckExecutorService {
     private final DiscoveryServiceConfigRepository discoveryConfigRepository;
     private final CheckAuditService checkAuditService;
     private final MaintenanceWindowService maintenanceWindowService;
+    private final ClusterCoordinator coordinator;
+    private final ClusterLock clusterLock;
+
+    /** Kind of the checks that the dispatcher starts on its own; only the leader may run those. */
+    private static final String SCHEDULED_KIND = "Scheduled";
+    private static final Duration CHECK_LOCK_TTL = Duration.ofSeconds(90);
 
     private final Map<String, Long> lastRunTimeMap = new ConcurrentHashMap<>();
     private final Map<String, ExecutorService> executorMap = new ConcurrentHashMap<>();
@@ -74,7 +85,9 @@ public class CheckExecutorService {
             ResourceDiscoveryRepository resourceDiscoveryRepository,
             DiscoveryServiceConfigRepository discoveryConfigRepository,
             CheckAuditService checkAuditService,
-            MaintenanceWindowService maintenanceWindowService) {
+            MaintenanceWindowService maintenanceWindowService,
+            ClusterCoordinator coordinator,
+            ClusterLock clusterLock) {
         this.httpCheckService = httpCheckService;
         this.dockerCheckService = dockerCheckService;
         this.tcpCheckService = tcpCheckService;
@@ -93,10 +106,19 @@ public class CheckExecutorService {
         this.discoveryConfigRepository = discoveryConfigRepository;
         this.checkAuditService = checkAuditService;
         this.maintenanceWindowService = maintenanceWindowService;
+        this.coordinator = coordinator;
+        this.clusterLock = clusterLock;
     }
 
+    /**
+     * Starts the due checks and discovery syncs. Runs on the leader only; with several replicas the others
+     * stay idle until they take over.
+     */
     @Scheduled(fixedDelay = 30000)
-    public void dispatch() {
+    public synchronized void dispatch() {
+        if (!coordinator.isLeader()) {
+            return;
+        }
         long now = System.currentTimeMillis();
 
         for (ResourceType type : ResourceType.values()) {
@@ -246,6 +268,18 @@ public class CheckExecutorService {
         dispatch();
     }
 
+    /**
+     * A new leader does not know when the previous one last ran each type, so it starts with a clean slate and
+     * checks everything that is due right away.
+     */
+    @EventListener
+    public void onLeaderChanged(LeaderChangedEvent event) {
+        if (event.leader()) {
+            lastRunTimeMap.clear();
+            dispatch();
+        }
+    }
+
     private ExecutorService resolveExecutor(String typeName, int parallelism) {
         Integer currentParallelism = executorParallelismMap.get(typeName);
         if (currentParallelism != null && currentParallelism == parallelism) {
@@ -287,7 +321,7 @@ public class CheckExecutorService {
                                 MonitoredResource resource,
                                 ResourceType type,
                                 @SuppressWarnings("unused") boolean immediate) {
-        return submitCheck(executor, resource, type, "Scheduled", "System");
+        return submitCheck(executor, resource, type, SCHEDULED_KIND, "System");
     }
 
     private boolean submitCheck(ExecutorService executor,
@@ -306,6 +340,25 @@ public class CheckExecutorService {
     }
 
     private void executeCheck(MonitoredResource resource, ResourceType type, String kind, String triggeredBy) {
+        // A replica that lost the leader role while this check was queued must not write outages or notify.
+        if (SCHEDULED_KIND.equals(kind) && !coordinator.isLeader()) {
+            log.debug("Skipping scheduled check of '{}': this replica is no longer the leader", resource.getName());
+            return;
+        }
+        String lockName = "check:" + resource.getId();
+        Optional<String> lock = clusterLock.tryAcquire(lockName, CHECK_LOCK_TTL);
+        if (lock.isEmpty()) {
+            log.debug("Skipping check of '{}': another replica is already checking it", resource.getName());
+            return;
+        }
+        try {
+            performCheck(resource, type, kind, triggeredBy);
+        } finally {
+            clusterLock.release(lockName, lock.get());
+        }
+    }
+
+    private void performCheck(MonitoredResource resource, ResourceType type, String kind, String triggeredBy) {
         try {
             var maintenance = maintenanceWindowService.findActiveFor(resource);
             if (maintenance.isPresent()) {
@@ -355,6 +408,20 @@ public class CheckExecutorService {
     }
 
     private void executeDiscoverySync(ResourceDiscovery discovery) {
+        String lockName = "discovery:" + discovery.getId();
+        Optional<String> lock = clusterLock.tryAcquire(lockName, Duration.ofMinutes(10));
+        if (lock.isEmpty()) {
+            log.debug("Skipping discovery sync '{}': another replica is already syncing it", discovery.getName());
+            return;
+        }
+        try {
+            performDiscoverySync(discovery);
+        } finally {
+            clusterLock.release(lockName, lock.get());
+        }
+    }
+
+    private void performDiscoverySync(ResourceDiscovery discovery) {
         try {
             if (discovery.getType() == DiscoveryServiceType.DOCKER_REPOSITORY) {
                 dockerRepositorySyncService.sync(discovery);

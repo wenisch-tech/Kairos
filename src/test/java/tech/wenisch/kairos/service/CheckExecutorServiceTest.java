@@ -1,5 +1,10 @@
 package tech.wenisch.kairos.service;
 
+import tech.wenisch.kairos.ha.ClusterCoordinator;
+import tech.wenisch.kairos.ha.ClusterLock;
+import tech.wenisch.kairos.ha.LeaderChangedEvent;
+import tech.wenisch.kairos.ha.LocalClusterCoordinator;
+import tech.wenisch.kairos.ha.LocalClusterLock;
 import java.util.List;
 import java.util.Optional;
 
@@ -105,7 +110,9 @@ class CheckExecutorServiceTest {
                 resourceDiscoveryRepository,
                 discoveryConfigRepository,
                 checkAuditService,
-                maintenanceWindowService
+                maintenanceWindowService,
+                new LocalClusterCoordinator(),
+                new LocalClusterLock()
         );
     }
 
@@ -282,5 +289,59 @@ class CheckExecutorServiceTest {
 
         verify(maintenanceWindowService, org.mockito.Mockito.timeout(2000)).recordMaintenanceCheck(resource, window);
         verify(httpCheckService, never()).check(any());
+    }
+
+    private CheckExecutorService executorWith(ClusterCoordinator coordinator, ClusterLock lock) {
+        return new CheckExecutorService(httpCheckService, dockerCheckService, tcpCheckService, pingCheckService,
+                dnsCheckService, heartbeatService, dockerRepositorySyncService, openshiftRouteSyncService,
+                liteLlmSyncService, kubernetesIngressSyncService, kubernetesServiceSyncService,
+                resourceStatusStreamService, resourceRepository, configRepository, resourceDiscoveryRepository,
+                discoveryConfigRepository, checkAuditService, maintenanceWindowService, coordinator, lock);
+    }
+
+    @Test
+    void aFollowerDoesNotDispatchAnyWork() {
+        ClusterCoordinator follower = org.mockito.Mockito.mock(ClusterCoordinator.class);
+        when(follower.isLeader()).thenReturn(false);
+        CheckExecutorService executor = executorWith(follower, new tech.wenisch.kairos.ha.LocalClusterLock());
+
+        executor.dispatch();
+        executor.runChecksOnStartup();
+
+        verifyNoInteractions(configRepository, resourceRepository, discoveryConfigRepository, resourceDiscoveryRepository);
+        executor.shutdown();
+    }
+
+    @Test
+    void aNewLeaderStartsDispatchingRightAway() {
+        ClusterCoordinator leader = org.mockito.Mockito.mock(ClusterCoordinator.class);
+        when(leader.isLeader()).thenReturn(true);
+        when(configRepository.findByTypeName(any())).thenReturn(Optional.empty());
+        when(discoveryConfigRepository.findByTypeName(any())).thenReturn(Optional.empty());
+        CheckExecutorService executor = executorWith(leader, new tech.wenisch.kairos.ha.LocalClusterLock());
+
+        executor.onLeaderChanged(new LeaderChangedEvent(true));
+        verify(configRepository, org.mockito.Mockito.atLeastOnce()).findByTypeName(any());
+
+        org.mockito.Mockito.clearInvocations(configRepository);
+        executor.onLeaderChanged(new LeaderChangedEvent(false));
+        verifyNoInteractions(configRepository);
+        executor.shutdown();
+    }
+
+    @Test
+    void aCheckAlreadyRunningOnAnotherReplicaIsSkipped() {
+        MonitoredResource resource = MonitoredResource.builder().id(8L).name("api").active(true)
+                .resourceType(ResourceType.HTTP).build();
+        ClusterLock heldElsewhere = org.mockito.Mockito.mock(ClusterLock.class);
+        when(heldElsewhere.tryAcquire(eq("check:8"), any())).thenReturn(Optional.empty());
+        when(configRepository.findByTypeName("HTTP")).thenReturn(Optional.empty());
+        CheckExecutorService executor = executorWith(new LocalClusterCoordinator(), heldElsewhere);
+
+        assertThat(executor.runImmediateCheck(resource, "admin")).isTrue();
+
+        verify(heldElsewhere, org.mockito.Mockito.timeout(1000)).tryAcquire(eq("check:8"), any());
+        verifyNoInteractions(httpCheckService);
+        executor.shutdown();
     }
 }

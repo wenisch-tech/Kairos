@@ -165,6 +165,8 @@ Kairos is configured via standard Spring Boot `application.properties` or enviro
 
 See [docs/configuration.md](docs/configuration.md) for advanced configuration including PostgreSQL setup, Flyway migrations, registry checks, and OIDC.
 
+To run several replicas on Kubernetes with Valkey coordination, see [docs/high-availability.md](docs/high-availability.md).
+
 
 ## Documentation
 Official Documentation including advanced configuration and information is generated via the markdown files in [docs/](docs/index.md)  folder and published to https://wenisch.tech/solutions/kairos/docs/ . 

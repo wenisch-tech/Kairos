@@ -1,5 +1,6 @@
 package tech.wenisch.kairos.config;
 
+import tech.wenisch.kairos.ha.LocalClusterLock;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.DefaultApplicationArguments;
@@ -58,7 +59,8 @@ class DataInitializerTest {
                 appUserRepository,
                 null,
                 resourceTypeConfigRepository,
-                discoveryServiceConfigRepository);
+                discoveryServiceConfigRepository,
+                new LocalClusterLock());
 
         initializer.run(new DefaultApplicationArguments(new String[0]));
 
@@ -79,6 +81,7 @@ class DataInitializerTest {
                 appUserRepository,
                 null,
                 resourceTypeConfigRepository,
-                discoveryServiceConfigRepository);
+                discoveryServiceConfigRepository,
+                new LocalClusterLock());
     }
 }

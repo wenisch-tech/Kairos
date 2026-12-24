@@ -1,5 +1,6 @@
 package tech.wenisch.kairos.service;
 
+import tech.wenisch.kairos.ha.LocalClusterCoordinator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,7 +36,7 @@ class OutageRetentionServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(applicationTimeService.now()).thenReturn(LocalDateTime.of(2026, 6, 19, 12, 0));
-        outageRetentionService = new OutageRetentionService(outageRepository, resourceTypeConfigRepository, applicationTimeService);
+        outageRetentionService = new OutageRetentionService(outageRepository, resourceTypeConfigRepository, applicationTimeService, new LocalClusterCoordinator());
     }
 
     @Test

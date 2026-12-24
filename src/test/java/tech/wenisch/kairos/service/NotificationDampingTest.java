@@ -1,5 +1,6 @@
 package tech.wenisch.kairos.service;
 
+import tech.wenisch.kairos.ha.LocalClusterCoordinator;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -60,7 +61,7 @@ class NotificationDampingTest {
                 mock(WebhookNotificationService.class), mock(DiscordNotificationService.class),
                 mock(GitLabNotificationService.class), mock(MattermostNotificationService.class),
                 mock(MonitoredResourceRepository.class), outages, log,
-                new NotificationMessageFactory(time), time, List.of(slack));
+                new NotificationMessageFactory(time), time, List.of(slack), new LocalClusterCoordinator());
 
         resource = MonitoredResource.builder().id(1L).name("db").target("db:5432").resourceType(ResourceType.TCP).build();
         provider = NotificationProvider.builder().id(9L).name("ops").type(NotificationProviderType.SLACK)

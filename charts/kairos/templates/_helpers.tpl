@@ -47,3 +47,30 @@ Selector labels
 app.kubernetes.io/name: {{ include "kairos.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end }}
+
+{{/*
+Stops the install early when high availability is switched on without what it needs.
+*/}}
+{{- define "kairos.validateHa" -}}
+{{- if .Values.ha.enabled -}}
+{{- if lt (int .Values.replicaCount) 2 -}}
+{{- fail "ha.enabled=true needs replicaCount >= 2" -}}
+{{- end -}}
+{{- if not .Values.ha.valkey.host -}}
+{{- fail "ha.enabled=true needs ha.valkey.host" -}}
+{{- end -}}
+{{- if .Values.persistence.enabled -}}
+{{- fail "ha.enabled=true cannot use persistence.enabled=true: replicas cannot share an embedded H2 volume. Use PostgreSQL via env.SPRING_DATASOURCE_URL" -}}
+{{- end -}}
+{{- if not (has .Values.ha.antiAffinity.type (list "hard" "soft" "none")) -}}
+{{- fail "ha.antiAffinity.type must be hard, soft or none" -}}
+{{- end -}}
+{{- $url := toString .Values.env.SPRING_DATASOURCE_URL -}}
+{{- if hasPrefix "jdbc:h2:" $url -}}
+{{- fail "ha.enabled=true needs a shared PostgreSQL database, not the embedded H2" -}}
+{{- end -}}
+{{- if and (not $url) (not .Values.externalSecretName) (not (index .Values.secrets "SPRING_DATASOURCE_URL")) -}}
+{{- fail "ha.enabled=true needs a shared PostgreSQL database: set env.SPRING_DATASOURCE_URL (or provide it through externalSecretName / secrets)" -}}
+{{- end -}}
+{{- end -}}
+{{- end }}

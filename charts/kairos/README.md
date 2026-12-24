@@ -162,6 +162,26 @@ helm install kairos . -n kairos --create-namespace \
 | `persistence.storageClassName` | `""` | Storage class name |
 | `persistence.mountPath` | `/app/data` | Mount path in container |
 
+#### High Availability
+
+Run several replicas that coordinate through an external Valkey. One replica (the leader) runs the checks and
+notifications, all replicas serve the UI. Needs `replicaCount >= 2`, PostgreSQL and no persistence volume. See
+[docs/high-availability.md](../../docs/high-availability.md).
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `ha.enabled` | `false` | Enable high availability |
+| `ha.valkey.host` | `""` | Valkey host (required when enabled) |
+| `ha.valkey.port` / `ha.valkey.database` | `6379` / `0` | Valkey port and database |
+| `ha.valkey.tls` | `false` | Use TLS to Valkey |
+| `ha.valkey.existingSecret` / `ha.valkey.passwordKey` | `""` / `password` | Secret holding the Valkey password |
+| `ha.valkey.password` | `""` | Plain Valkey password (stored in the chart's Secret) |
+| `ha.leader.leaseSeconds` | `15` | Time until a crashed leader is replaced |
+| `ha.sessionTimeout` | `30m` | Idle time until a session expires |
+| `ha.antiAffinity.type` | `hard` | `hard`: never two replicas on the same node (a replica stays Pending if there are fewer nodes than replicas; rollouts replace one pod at a time). `soft`: prefer different nodes. `none`: no anti-affinity. Ignored when `affinity` is set |
+| `ha.antiAffinity.topologyKey` | `kubernetes.io/hostname` | Spread domain, e.g. `topology.kubernetes.io/zone` |
+| `ha.podDisruptionBudget.enabled` | `true` | Create a PodDisruptionBudget (`minAvailable: 1`) |
+
 #### Rollout Configuration
 
 | Parameter | Default | Description |

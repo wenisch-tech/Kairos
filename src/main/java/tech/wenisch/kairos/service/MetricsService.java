@@ -10,12 +10,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import tech.wenisch.kairos.entity.CheckResult;
 import tech.wenisch.kairos.entity.CheckStatus;
 import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.Outage;
 import tech.wenisch.kairos.entity.ResourceType;
+import tech.wenisch.kairos.ha.ClusterCoordinator;
 import tech.wenisch.kairos.repository.CheckResultRepository;
 import tech.wenisch.kairos.repository.MonitoredResourceRepository;
 import tech.wenisch.kairos.repository.OutageRepository;
@@ -44,6 +46,7 @@ public class MetricsService {
     private final CheckResultRepository checkResultRepository;
     private final OutageRepository outageRepository;
     private final ApplicationTimeService applicationTimeService;
+    private final ClusterCoordinator coordinator;
 
     private final Map<Long, ResourceMetricState> resourceStates = new ConcurrentHashMap<>();
     private final AtomicLong activeOutages = new AtomicLong(0);
@@ -84,6 +87,18 @@ public class MetricsService {
             refreshOutageState();
         } catch (Exception ex) {
             log.error("Could not initialize outage metrics", ex);
+        }
+    }
+
+    /**
+     * Only the leader runs checks, so the status gauges of the other replicas would go stale. They re-read the
+     * latest persisted results instead, so every replica exports the same resource state. Latency histograms and
+     * check counters stay with the leader.
+     */
+    @Scheduled(fixedDelay = 30_000, initialDelay = 60_000)
+    public void refreshFromDatabaseOnFollower() {
+        if (!coordinator.isLeader()) {
+            registerMetrics();
         }
     }
 

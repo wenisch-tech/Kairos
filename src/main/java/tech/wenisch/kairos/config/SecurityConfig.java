@@ -12,7 +12,11 @@ import tech.wenisch.kairos.service.UserService;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
+import tech.wenisch.kairos.ha.ValkeyOAuth2AuthorizationRequestRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -139,7 +143,8 @@ public class SecurityConfig {
             CorsAllowedOriginRepository corsAllowedOriginRepository,
             EmbedSettingsService embedSettingsService,
             AuthenticationSuccessHandler formLoginSuccessHandler,
-            ApiKeyAuthenticationFilter apiKeyAuthenticationFilter) throws Exception {
+            ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
+            ObjectProvider<ValkeyOAuth2AuthorizationRequestRepository> sharedAuthorizationRequests) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
             .requestMatchers("/login", "/error", "/css/**", "/js/**", "/img/**").permitAll()
@@ -293,7 +298,7 @@ public class SecurityConfig {
                     .clientRegistrationRepository(clientRegistrationRepository)
                     .authorizationEndpoint(authorization -> authorization
                             .authorizationRequestResolver(authorizationRequestResolver)
-                            .authorizationRequestRepository(new StateOAuth2AuthorizationRequestRepository()))
+                            .authorizationRequestRepository(authorizationRequestRepository(sharedAuthorizationRequests)))
                     .tokenEndpoint(token -> token
                         .accessTokenResponseClient(authorizationCodeTokenResponseClient()))
                     .userInfoEndpoint(userInfo -> userInfo.oidcUserService(oidcUserService()))
@@ -388,6 +393,16 @@ public class SecurityConfig {
                     .build());
         }
         return tokenClient;
+    }
+
+    /** The login state lives in Valkey with several replicas (the callback may hit another one), in memory otherwise. */
+    private static AuthorizationRequestRepository<OAuth2AuthorizationRequest> authorizationRequestRepository(
+            ObjectProvider<ValkeyOAuth2AuthorizationRequestRepository> shared) {
+        ValkeyOAuth2AuthorizationRequestRepository valkey = shared.getIfAvailable();
+        if (valkey != null) {
+            return valkey;
+        }
+        return new StateOAuth2AuthorizationRequestRepository();
     }
 
     private OidcUserService oidcUserService() {

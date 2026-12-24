@@ -25,6 +25,7 @@ import java.util.Base64;
 import java.util.Collection;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Manages admin-supplied trusted CA certificates and builds an {@link SSLContext} that trusts the
@@ -40,6 +41,13 @@ public class TrustedCertificateService {
 
     private volatile SSLContext cachedContext;
     private volatile boolean cacheValid;
+    private volatile long builtAtNanos;
+
+    /**
+     * Certificates may be changed on another replica, which cannot reach this cache. Rebuilding every so often
+     * (one query and one key store) keeps all replicas within this delay of the stored certificates.
+     */
+    private static final long MAX_CACHE_AGE_NANOS = TimeUnit.SECONDS.toNanos(30);
 
     public List<TrustedCertificate> list() {
         return repository.findAllByOrderByNameAsc();
@@ -111,10 +119,11 @@ public class TrustedCertificateService {
 
     /** @return an SSLContext trusting default CAs plus custom certs, or {@code null} if none are configured. */
     public SSLContext getSslContext() {
-        if (!cacheValid) {
+        if (isStale()) {
             synchronized (this) {
-                if (!cacheValid) {
+                if (isStale()) {
                     cachedContext = build();
+                    builtAtNanos = System.nanoTime();
                     cacheValid = true;
                 }
             }
@@ -122,6 +131,10 @@ public class TrustedCertificateService {
         return cachedContext;
     }
 
+
+    private boolean isStale() {
+        return !cacheValid || System.nanoTime() - builtAtNanos > MAX_CACHE_AGE_NANOS;
+    }
 
     private void invalidate() {
         cacheValid = false;

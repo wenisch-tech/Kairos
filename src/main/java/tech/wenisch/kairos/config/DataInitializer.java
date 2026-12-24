@@ -1,6 +1,7 @@
 package tech.wenisch.kairos.config;
 
 import tech.wenisch.kairos.entity.ResourceTypeConfig;
+import tech.wenisch.kairos.ha.ClusterLock;
 import tech.wenisch.kairos.entity.DiscoveryServiceConfig;
 import tech.wenisch.kairos.repository.AppUserRepository;
 import tech.wenisch.kairos.repository.DiscoveryServiceConfigRepository;
@@ -12,6 +13,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
+
+import java.time.Duration;
 
 @Component
 @RequiredArgsConstructor
@@ -25,11 +28,15 @@ public class DataInitializer implements ApplicationRunner {
     private final UserService userService;
     private final ResourceTypeConfigRepository resourceTypeConfigRepository;
     private final DiscoveryServiceConfigRepository discoveryServiceConfigRepository;
+    private final ClusterLock clusterLock;
 
     @Override
     public void run(ApplicationArguments args) {
-        initDefaultAdmin();
-        initResourceTypeConfigs();
+        // Replicas starting together must not seed the same rows twice.
+        clusterLock.withLock("startup-seed", Duration.ofSeconds(60), Duration.ofSeconds(60), () -> {
+            initDefaultAdmin();
+            initResourceTypeConfigs();
+        });
     }
 
     private void initDefaultAdmin() {

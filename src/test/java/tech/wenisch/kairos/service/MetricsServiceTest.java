@@ -1,5 +1,6 @@
 package tech.wenisch.kairos.service;
 
+import tech.wenisch.kairos.ha.LocalClusterCoordinator;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -55,7 +56,7 @@ class MetricsServiceTest {
                 .thenAnswer(invocation -> ((LocalDateTime) invocation.getArgument(0)).atZone(ZoneId.systemDefault()).toEpochSecond());
         lenient().when(applicationTimeService.nowEpochSeconds())
                 .thenReturn(LocalDateTime.now().atZone(ZoneId.systemDefault()).toEpochSecond());
-        metricsService = new MetricsService(meterRegistry, resourceRepository, checkResultRepository, outageRepository, applicationTimeService);
+        metricsService = new MetricsService(meterRegistry, resourceRepository, checkResultRepository, outageRepository, applicationTimeService, new LocalClusterCoordinator());
     }
 
     @Test

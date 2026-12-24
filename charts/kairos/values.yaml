@@ -20,6 +20,42 @@ podSecurityContext:
   fsGroup: 65532
 autoscaling:
   enabled: false
+# High availability: run several replicas that coordinate through an external Valkey (https://valkey.io).
+# One replica (the leader) runs the checks, discovery syncs and notifications; all replicas serve the UI and API.
+# Needs: replicaCount >= 2, a shared PostgreSQL (env.SPRING_DATASOURCE_URL, not the embedded H2) and no persistence volume.
+# Valkey only holds short-lived data (leader lease, sessions, live updates), so it needs no persistence.
+# Only the JVM image supports this; the native image is built without it. See docs/high-availability.md.
+ha:
+  enabled: false
+  valkey:
+    host: ""
+    port: 6379
+    database: 0
+    tls: false
+    username: ""
+    # Prefer an existing Secret over a plain password.
+    existingSecret: ""
+    passwordKey: password
+    password: ""
+  leader:
+    # A crashed leader is replaced after this many seconds; the leader renews every renewIntervalSeconds.
+    leaseSeconds: 15
+    renewIntervalSeconds: 5
+  # How long an idle login session stays valid.
+  sessionTimeout: 30m
+  # Keeps the replicas on different nodes (ignored when you set your own `affinity`).
+  #   hard: never schedule two replicas on the same topology domain. A replica stays Pending when there are fewer
+  #         nodes than replicas, and rollouts replace one pod at a time (no surge pod, as it would have no node).
+  #   soft: prefer different nodes but allow sharing one.
+  #   none: no anti-affinity.
+  antiAffinity:
+    type: hard
+    # Use topology.kubernetes.io/zone to spread over zones instead of nodes.
+    topologyKey: kubernetes.io/hostname
+  # Keeps at least one replica running during node drains and upgrades.
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
 securityContext:
   allowPrivilegeEscalation: false
   capabilities:

@@ -13,6 +13,7 @@ import tech.wenisch.kairos.entity.NotificationScopeType;
 import tech.wenisch.kairos.entity.Outage;
 import tech.wenisch.kairos.entity.ResourceCertificate;
 import tech.wenisch.kairos.entity.ResourceGroup;
+import tech.wenisch.kairos.ha.ClusterCoordinator;
 import tech.wenisch.kairos.repository.MonitoredResourceRepository;
 import tech.wenisch.kairos.repository.NotificationPolicyRepository;
 import tech.wenisch.kairos.repository.OutageRepository;
@@ -42,6 +43,7 @@ public class NotificationDispatchService {
     private final NotificationMessageFactory messageFactory;
     private final ApplicationTimeService applicationTimeService;
     private final List<ChannelNotifier> channelNotifiers;
+    private final ClusterCoordinator coordinator;
 
     // Not read-only: policies that hold back starts record what they reported.
     @Transactional
@@ -147,6 +149,9 @@ public class NotificationDispatchService {
     @Scheduled(fixedDelay = 10_000, initialDelay = 20_000)
     @Transactional
     public void sendDeferredOutageNotifications() {
+        if (!coordinator.isLeader()) {
+            return;
+        }
         removeOrphanedLogEntriesOccasionally();
         List<NotificationPolicy> tracked = notificationPolicyRepository.findAllByNotifyOnOutageStartedTrue().stream()
                 .filter(NotificationPolicy::tracksStarts).toList();

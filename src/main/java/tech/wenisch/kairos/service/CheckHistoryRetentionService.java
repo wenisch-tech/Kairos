@@ -6,6 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tech.wenisch.kairos.entity.ResourceTypeConfig;
+import tech.wenisch.kairos.ha.ClusterCoordinator;
 import tech.wenisch.kairos.repository.CheckResultRepository;
 import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
 
@@ -20,12 +21,16 @@ public class CheckHistoryRetentionService {
     private final CheckResultRepository checkResultRepository;
     private final ResourceTypeConfigRepository resourceTypeConfigRepository;
     private final ApplicationTimeService applicationTimeService;
+    private final ClusterCoordinator coordinator;
 
     private volatile long lastCleanupTimeMs = 0L;
 
     @Scheduled(fixedDelay = 60000)
     @Transactional
     public void cleanupCheckHistory() {
+        if (!coordinator.isLeader()) {
+            return;
+        }
         List<ResourceTypeConfig> configs = resourceTypeConfigRepository.findAll();
         if (configs.isEmpty()) {
             return;

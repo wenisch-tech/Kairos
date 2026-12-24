@@ -1,5 +1,7 @@
 package tech.wenisch.kairos.service;
 
+import java.time.Duration;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -9,6 +11,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import lombok.RequiredArgsConstructor;
+import tech.wenisch.kairos.ha.ClusterLock;
 import tech.wenisch.kairos.entity.OutageNotificationLog;
 import tech.wenisch.kairos.repository.OutageNotificationLogRepository;
 
@@ -25,12 +28,15 @@ public class OutageNotificationLogService {
 
     private final OutageNotificationLogRepository repository;
     private final ApplicationTimeService applicationTimeService;
+    private final ClusterLock clusterLock;
 
     /**
      * Claims that are not committed yet. The check worker writes its row inside the outage
      * transaction, which the sweeper cannot see before it commits; this set closes that gap.
      */
     private final Set<String> inFlight = ConcurrentHashMap.newKeySet();
+
+    private static final Duration CLUSTER_CLAIM_TTL = Duration.ofMinutes(5);
 
     /**
      * Claims the right to report this outage for this policy. Returns false when it was already
@@ -42,7 +48,13 @@ public class OutageNotificationLogService {
         if (!inFlight.add(key)) {
             return false;
         }
-        releaseWhenDone(key);
+        // With several replicas the same claim may race on another one; the lock keeps it to a single sender.
+        Optional<String> clusterClaim = clusterLock.tryAcquire("notify:" + key, CLUSTER_CLAIM_TTL);
+        if (clusterClaim.isEmpty()) {
+            inFlight.remove(key);
+            return false;
+        }
+        releaseWhenDone(key, clusterClaim.get());
         if (repository.existsByPolicyIdAndOutageId(policyId, outageId)) {
             return false;
         }
@@ -78,16 +90,20 @@ public class OutageNotificationLogService {
      * Drops the in-flight marker once the outer transaction ended: after a commit the row itself
      * blocks others, after a rollback the claim is free again.
      */
-    private void releaseWhenDone(String key) {
+    private void releaseWhenDone(String key, String clusterClaimToken) {
+        Runnable release = () -> {
+            inFlight.remove(key);
+            clusterLock.release("notify:" + key, clusterClaimToken);
+        };
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCompletion(int status) {
-                    inFlight.remove(key);
+                    release.run();
                 }
             });
         } else {
-            inFlight.remove(key);
+            release.run();
         }
     }
 }

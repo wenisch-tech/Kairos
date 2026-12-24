@@ -1,5 +1,6 @@
 apiVersion: apps/v1
 kind: Deployment
+{{- include "kairos.validateHa" . }}
 metadata:
   name: {{ include "kairos.fullname" . }}
   labels:
@@ -12,6 +13,18 @@ spec:
   strategy:
     {{- if $root.Values.updateStrategy }}
     {{- toYaml $root.Values.updateStrategy | nindent 4 }}
+    {{- else if $root.Values.ha.enabled }}
+    # Replicas share nothing but the database and Valkey.
+    type: RollingUpdate
+    rollingUpdate:
+      {{- if eq $root.Values.ha.antiAffinity.type "hard" }}
+      # A surge pod could not be scheduled next to the old ones, so replace one pod at a time.
+      maxUnavailable: 1
+      maxSurge: 0
+      {{- else }}
+      maxUnavailable: 0
+      maxSurge: 1
+      {{- end }}
     {{- else if $root.Values.persistence.enabled }}
     # The embedded H2 file store tolerates exactly one writer, so the old pod must be
     # gone before the new one mounts the volume.
@@ -70,6 +83,43 @@ spec:
           resources:
             {{- toYaml $root.Values.resources | nindent 12 }}
           env:
+            {{- if $root.Values.ha.enabled }}
+            - name: KAIROS_HA_ENABLED
+              value: "true"
+            - name: KAIROS_HA_POD_ID
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: KAIROS_HA_VALKEY_HOST
+              value: {{ $root.Values.ha.valkey.host | quote }}
+            - name: KAIROS_HA_VALKEY_PORT
+              value: {{ $root.Values.ha.valkey.port | quote }}
+            - name: KAIROS_HA_VALKEY_DATABASE
+              value: {{ $root.Values.ha.valkey.database | quote }}
+            - name: KAIROS_HA_VALKEY_TLS
+              value: {{ $root.Values.ha.valkey.tls | quote }}
+            - name: KAIROS_HA_VALKEY_USERNAME
+              value: {{ $root.Values.ha.valkey.username | quote }}
+            - name: KAIROS_HA_LEADER_LEASE_SECONDS
+              value: {{ $root.Values.ha.leader.leaseSeconds | quote }}
+            - name: KAIROS_HA_LEADER_RENEW_INTERVAL_SECONDS
+              value: {{ $root.Values.ha.leader.renewIntervalSeconds | quote }}
+            - name: KAIROS_HA_SESSION_TIMEOUT
+              value: {{ $root.Values.ha.sessionTimeout | quote }}
+            {{- if $root.Values.ha.valkey.existingSecret }}
+            - name: KAIROS_HA_VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $root.Values.ha.valkey.existingSecret }}
+                  key: {{ $root.Values.ha.valkey.passwordKey }}
+            {{- else if $root.Values.ha.valkey.password }}
+            - name: KAIROS_HA_VALKEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "kairos.fullname" $root }}
+                  key: KAIROS_HA_VALKEY_PASSWORD
+            {{- end }}
+            {{- end }}
             {{- range $key, $value := $root.Values.env }}
             {{- if and $value (not (index $root.Values.secrets $key)) }}
             - name: {{ $key }}
@@ -107,9 +157,28 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with $root.Values.affinity }}
+      {{- if $root.Values.affinity }}
       affinity:
-        {{- toYaml . | nindent 8 }}
+        {{- toYaml $root.Values.affinity | nindent 8 }}
+      {{- else if and $root.Values.ha.enabled (ne $root.Values.ha.antiAffinity.type "none") }}
+      # Spread the replicas so that one node failure does not take them all down.
+      affinity:
+        podAntiAffinity:
+          {{- if eq $root.Values.ha.antiAffinity.type "hard" }}
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: {{ $root.Values.ha.antiAffinity.topologyKey }}
+              labelSelector:
+                matchLabels:
+                  {{- include "kairos.selectorLabels" $root | nindent 18 }}
+          {{- else }}
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: {{ $root.Values.ha.antiAffinity.topologyKey }}
+                labelSelector:
+                  matchLabels:
+                    {{- include "kairos.selectorLabels" $root | nindent 20 }}
+          {{- end }}
       {{- end }}
       {{- with $root.Values.tolerations }}
       tolerations:

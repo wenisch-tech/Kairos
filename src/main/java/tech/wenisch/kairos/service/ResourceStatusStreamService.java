@@ -1,10 +1,12 @@
 package tech.wenisch.kairos.service;
 
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import tech.wenisch.kairos.dto.ResourceStatusUpdateDTO;
+import tech.wenisch.kairos.ha.ClusterEventBus;
 import tech.wenisch.kairos.entity.MonitoredResource;
 
 import java.util.Collections;
@@ -22,7 +24,21 @@ public class ResourceStatusStreamService {
     private final ResourceService resourceService;
     private final OutageService outageService;
     private final ApplicationTimeService applicationTimeService;
+    /** Hands events to every replica (high availability) or straight back to this one. */
+    private final ClusterEventBus eventBus;
     private final CopyOnWriteArrayList<SseEmitter> emitters = new CopyOnWriteArrayList<>();
+
+    @PostConstruct
+    void listenForClusterEvents() {
+        eventBus.subscribe(this::broadcastLocally);
+    }
+
+    /** Pushes one event to the browsers connected to this replica. */
+    private void broadcastLocally(String eventName, Object payload) {
+        for (SseEmitter emitter : emitters) {
+            safelySend(emitter, eventName, payload);
+        }
+    }
 
     public SseEmitter subscribe() {
         SseEmitter emitter = new SseEmitter(0L);
@@ -41,16 +57,12 @@ public class ResourceStatusStreamService {
             .map(o -> applicationTimeService.formatIsoUtc(o.getStartDate()))
             .orElse(null);
         ResourceStatusUpdateDTO update = buildUpdate(resource, 24, activeOutageSince);
-        for (SseEmitter emitter : emitters) {
-            safelySend(emitter, "resource-update", update);
-        }
+        eventBus.publish("resource-update", update);
     }
 
     public void publishResourceChecking(MonitoredResource resource) {
         Map<String, Long> payload = Map.of("resourceId", resource.getId());
-        for (SseEmitter emitter : emitters) {
-            safelySend(emitter, "resource-checking", payload);
-        }
+        eventBus.publish("resource-checking", payload);
     }
 
     public List<ResourceStatusUpdateDTO> getSnapshot() {

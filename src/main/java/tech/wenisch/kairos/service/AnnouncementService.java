@@ -1,6 +1,7 @@
 package tech.wenisch.kairos.service;
 
 import tech.wenisch.kairos.entity.Announcement;
+import tech.wenisch.kairos.ha.ClusterCoordinator;
 import tech.wenisch.kairos.repository.AnnouncementRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +22,7 @@ public class AnnouncementService {
 
     private final AnnouncementRepository announcementRepository;
     private final ApplicationTimeService applicationTimeService;
+    private final ClusterCoordinator coordinator;
 
     public List<Announcement> findAllOrderedByCreatedAtDesc() {
         return announcementRepository.findAllByOrderByCreatedAtDesc();
@@ -62,6 +64,9 @@ public class AnnouncementService {
     @Scheduled(fixedDelay = 60000)
     @Transactional
     public void deactivateExpiredAnnouncements() {
+        if (!coordinator.isLeader()) {
+            return;
+        }
         LocalDateTime now = applicationTimeService.now();
         List<Announcement> expired = announcementRepository.findByActiveTrueAndActiveUntilLessThanEqual(now);
         if (expired.isEmpty()) {

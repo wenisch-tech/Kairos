@@ -41,6 +41,7 @@ nav:
           - Authentication: authentication.md
       - Security Concepts: configuration-security.md
       - Observability: configuration-observability.md
+      - High Availability: high-availability.md
       - Custom Headers: custom-headers.md
       - Proxies: configuration-proxies.md
       - Certificate Details: certificates.md

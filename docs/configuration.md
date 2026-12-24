@@ -13,6 +13,7 @@ This section groups settings by operational concern so teams can move from basel
 7. [Custom Headers](custom-headers.md)
 8. [Proxies](configuration-proxies.md)
 9. [Notifications](notifications/index.md)
+10. [High Availability](high-availability.md)
 
 ## What This Covers
 
@@ -21,6 +22,7 @@ This section groups settings by operational concern so teams can move from basel
 - Persistence settings for H2 and PostgreSQL
 - Security controls for public access, group visibility, CORS, API keys, and OIDC
 - Operational diagnostics through logs and metrics
+- Running several replicas with Valkey coordination
 
 ## Related Operational Guides
 

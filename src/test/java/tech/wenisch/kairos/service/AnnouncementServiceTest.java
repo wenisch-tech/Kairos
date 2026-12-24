@@ -1,5 +1,6 @@
 package tech.wenisch.kairos.service;
 
+import tech.wenisch.kairos.ha.LocalClusterCoordinator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +33,7 @@ class AnnouncementServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(applicationTimeService.now()).thenReturn(LocalDateTime.of(2026, 6, 19, 12, 0));
-        announcementService = new AnnouncementService(announcementRepository, applicationTimeService);
+        announcementService = new AnnouncementService(announcementRepository, applicationTimeService, new LocalClusterCoordinator());
     }
 
     private Announcement announcement(Long id, boolean active) {
