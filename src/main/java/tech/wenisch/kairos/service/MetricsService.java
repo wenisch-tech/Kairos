@@ -8,6 +8,7 @@ import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -16,6 +17,7 @@ import tech.wenisch.kairos.entity.CheckResult;
 import tech.wenisch.kairos.entity.CheckStatus;
 import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.Outage;
+import tech.wenisch.kairos.entity.ResourceGroupVisibility;
 import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.ha.ClusterCoordinator;
 import tech.wenisch.kairos.repository.CheckResultRepository;
@@ -47,6 +49,11 @@ public class MetricsService {
     private final OutageRepository outageRepository;
     private final ApplicationTimeService applicationTimeService;
     private final ClusterCoordinator coordinator;
+    private final ResourceGroupService resourceGroupService;
+
+    /** The scrape endpoint can be public, so it must not name resources that anonymous visitors cannot see. */
+    @Value("${kairos.metrics.redact-non-public-names:true}")
+    private boolean redactNonPublicNames = true;
 
     private final Map<Long, ResourceMetricState> resourceStates = new ConcurrentHashMap<>();
     private final AtomicLong activeOutages = new AtomicLong(0);
@@ -94,11 +101,15 @@ public class MetricsService {
      * Only the leader runs checks, so the status gauges of the other replicas would go stale. They re-read the
      * latest persisted results instead, so every replica exports the same resource state. Latency histograms and
      * check counters stay with the leader.
+     * <p>
+     * The leader only re-applies the resource labels, so that a changed group visibility takes effect promptly.
      */
     @Scheduled(fixedDelay = 30_000, initialDelay = 60_000)
     public void refreshFromDatabaseOnFollower() {
         if (!coordinator.isLeader()) {
             registerMetrics();
+        } else if (redactNonPublicNames) {
+            resourceRepository.findByActiveTrue().forEach(this::registerOrUpdateResource);
         }
     }
 
@@ -117,8 +128,8 @@ public class MetricsService {
 
         Long resourceId = resource.getId();
         ResourceType resourceType = resource.getResourceType();
-        String resourceName = normalizeResourceName(resource.getName());
         ResourceMetricState existing = resourceStates.get(resourceId);
+        String resourceName = metricName(resource, existing);
 
         if (existing != null && existing.matches(resourceName, resourceType)) {
             return;
@@ -141,6 +152,25 @@ public class MetricsService {
                 "Current active outage duration in seconds, or 0 when no outage is active");
 
         state.ensureLatestLatencyGauge(meterRegistry, "total");
+        if (existing != null) {
+            state.takeValuesFrom(existing);
+        }
+    }
+
+    private String metricName(MonitoredResource resource, ResourceMetricState existing) {
+        String name = normalizeResourceName(resource.getName());
+        if (!redactNonPublicNames) {
+            return name;
+        }
+        String redacted = "redacted-" + resource.getId();
+        try {
+            return resourceGroupService.resourceVisibility(resource.getId()) == ResourceGroupVisibility.PUBLIC
+                    ? name
+                    : redacted;
+        } catch (RuntimeException ex) {
+            log.warn("Could not determine the visibility of resource {}", resource.getId(), ex);
+            return existing != null ? existing.resourceName : redacted;
+        }
     }
 
     public void unregisterResource(MonitoredResource resource) {
@@ -395,6 +425,16 @@ public class MetricsService {
                 meterIds.add(meter.getId());
                 return value;
             });
+        }
+
+        /** Keeps the gauges steady when a resource is re-registered under another label. */
+        private void takeValuesFrom(ResourceMetricState previous) {
+            status.set(previous.status.get());
+            lastCheckTimestampSeconds.set(previous.lastCheckTimestampSeconds.get());
+            outageActive.set(previous.outageActive.get());
+            activeOutageStartSeconds.set(previous.activeOutageStartSeconds.get());
+            previous.latestLatencyMillis.forEach(
+                    (phase, value) -> ensureLatestLatencyGauge(meterRegistry, phase).set(value.get()));
         }
 
         private void markOutageActive(LocalDateTime startDate) {

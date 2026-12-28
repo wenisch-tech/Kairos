@@ -45,6 +45,8 @@ See [API keys and permissions](api-keys.md) for the complete permission matrix a
 
 The tool catalog remains visible after connection. If a key lacks a tool's operational permission, the call fails before performing any action and reports the required permission.
 
+Tools that run checks or change something (`triggerCheck`, `runInstantCheck`, `createResource`, `deleteResource`, `createAnnouncement`, `deleteAnnouncement`) are also available to a signed-in administrator session. Sessions of other users are refused.
+
 ---
 
 ## Available Tools

@@ -19,6 +19,7 @@ import db.migration.V31__add_availability_percentage_decimal_places_setting;
 import db.migration.V32__repair_availability_percentage_decimal_places_setting;
 import db.migration.V44__allow_ping_dns_heartbeat_resource_types;
 import db.migration.V46__allow_more_notification_provider_types;
+import db.migration.V50__restore_trusted_certificate_pem;
 import db.migration.V4__backfill_outages_from_history;
 import db.migration.V6__add_check_history_retention_config;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
@@ -52,7 +53,8 @@ public class FlywayMigrationConfig {
                 new V31__add_availability_percentage_decimal_places_setting(),
                 new V32__repair_availability_percentage_decimal_places_setting(),
                 new V44__allow_ping_dns_heartbeat_resource_types(),
-                new V46__allow_more_notification_provider_types()
+                new V46__allow_more_notification_provider_types(),
+                new V50__restore_trusted_certificate_pem()
         );
     }
 

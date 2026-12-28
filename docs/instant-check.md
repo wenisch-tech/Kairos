@@ -32,7 +32,11 @@ All Instant Check settings are configured in:
 - `*` means allow all targets
 - Wildcards are supported, for example:
   - `example.com/*` for that domain and paths
-  - `example.com` for exact domain-style matching
+  - `example.com` for exactly that host, with any port and path
+  - `*.example.com` for its subdomains
+  - `db.example.com:5432` for one port only
+
+Rules are compared with the host, port and path of the target, not with the text of the whole URL. A rule with a scheme (`https://example.com`) only accepts that scheme. When an HTTP check is redirected, every redirect target has to match as well. The rules also apply to the `runInstantCheck` MCP tool.
 
 If a target does not match any configured rule, Instant Check is rejected.
 

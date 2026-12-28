@@ -46,6 +46,9 @@ class MetricsServiceTest {
     @Mock
     private ApplicationTimeService applicationTimeService;
 
+    @Mock
+    private ResourceGroupService resourceGroupService;
+
     private SimpleMeterRegistry meterRegistry;
     private MetricsService metricsService;
 
@@ -56,7 +59,10 @@ class MetricsServiceTest {
                 .thenAnswer(invocation -> ((LocalDateTime) invocation.getArgument(0)).atZone(ZoneId.systemDefault()).toEpochSecond());
         lenient().when(applicationTimeService.nowEpochSeconds())
                 .thenReturn(LocalDateTime.now().atZone(ZoneId.systemDefault()).toEpochSecond());
-        metricsService = new MetricsService(meterRegistry, resourceRepository, checkResultRepository, outageRepository, applicationTimeService, new LocalClusterCoordinator());
+        metricsService = new MetricsService(meterRegistry, resourceRepository, checkResultRepository, outageRepository, applicationTimeService, new LocalClusterCoordinator(),
+                resourceGroupService);
+        lenient().when(resourceGroupService.resourceVisibility(any()))
+                .thenReturn(tech.wenisch.kairos.entity.ResourceGroupVisibility.PUBLIC);
     }
 
     @Test
@@ -67,6 +73,22 @@ class MetricsServiceTest {
         metricsService.recordCheckResult(checkResult(resource, CheckStatus.AVAILABLE));
 
         assertThat(resourceGauge(resource).value()).isEqualTo(1.0);
+    }
+
+    @Test
+    void redactsTheNameOfAResourceThatStopsBeingPublicAndKeepsItsValues() {
+        MonitoredResource resource = resource("Internal database", ResourceType.HTTP);
+        metricsService.registerResourceMetric(resource);
+        metricsService.recordCheckResult(checkResult(resource, CheckStatus.AVAILABLE));
+
+        when(resourceGroupService.resourceVisibility(resource.getId()))
+                .thenReturn(tech.wenisch.kairos.entity.ResourceGroupVisibility.HIDDEN);
+        metricsService.registerResourceMetric(resource);
+
+        assertThat(meterRegistry.getMeters())
+                .noneMatch(meter -> "Internal database".equals(meter.getId().getTag("resource_name")));
+        assertThat(meterRegistry.get("kairos_resource_status")
+                .tag("resource_name", "redacted-" + resource.getId()).gauge().value()).isEqualTo(1.0);
     }
 
     @Test

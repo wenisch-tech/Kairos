@@ -5,7 +5,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -41,8 +40,8 @@ public class TrustedCertificate {
 
     private LocalDateTime notAfter;
 
-    @Lob
-    @Column(nullable = false)
+    // Not @Lob: on PostgreSQL that stores a large object and puts only its id into the TEXT column.
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String pem;
 
     @Column(nullable = false)

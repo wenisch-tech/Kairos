@@ -246,6 +246,9 @@ public class KairosMcpTools {
         } catch (IllegalArgumentException e) {
             return Map.of("error", "Invalid resourceType '" + resourceType + "'. Must be HTTP, DOCKER, or TCP.");
         }
+        if (!instantCheckService.isTargetAllowed(target)) {
+            return Map.of("error", "Target does not match allowed domain rules.", "target", target, "status", "ERROR");
+        }
         try {
             tech.wenisch.kairos.dto.InstantCheckExecutionResult result =
                     instantCheckService.runInstantCheck(type, target, skip, false);
@@ -373,16 +376,17 @@ public class KairosMcpTools {
         return timestamp == null ? null : applicationTimeService.formatIsoUtc(timestamp);
     }
 
+    /**
+     * Guards the tools that change something: an API key needs the matching permission, a signed-in person
+     * needs the administrator role. Fails closed when there is no authentication at all.
+     */
     private void requirePermission(ApiKeyPermission permission) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication.getAuthorities().stream()
-                .noneMatch(authority -> "ROLE_API_KEY".equals(authority.getAuthority()))) {
-            return;
-        }
-        boolean allowed = authentication.getAuthorities().stream()
-                .anyMatch(authority -> permission.authority().equals(authority.getAuthority()));
+        boolean allowed = authentication != null && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority())
+                        || permission.authority().equals(authority.getAuthority()));
         if (!allowed) {
-            throw new AccessDeniedException("API key requires permission " + permission.name());
+            throw new AccessDeniedException("Requires an administrator session or an API key with permission " + permission.name());
         }
     }
 }

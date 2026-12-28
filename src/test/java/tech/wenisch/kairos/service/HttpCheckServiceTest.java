@@ -86,4 +86,36 @@ class HttpCheckServiceTest {
         assertThat(httpCheckService.getHttpClient(target, true))
                 .isNotSameAs(httpCheckService.getHttpClient(target, false));
     }
+
+    @Test
+    void probeDoesNotFollowARedirectThatTheDomainRulesRefuse() throws Exception {
+        java.util.List<String> requests = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(
+                new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            requests.add(path);
+            if ("/start".equals(path)) {
+                exchange.getResponseHeaders().add("Location", "/internal");
+                exchange.sendResponseHeaders(302, -1);
+            } else {
+                exchange.sendResponseHeaders(200, -1);
+            }
+            exchange.close();
+        });
+        server.start();
+        try {
+            String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/start";
+
+            assertThat(httpCheckService.probe(url, false, false, next -> false).status())
+                    .isEqualTo(CheckStatus.NOT_AVAILABLE);
+            assertThat(requests).containsExactly("/start");
+
+            assertThat(httpCheckService.probe(url, false, false, next -> true).status())
+                    .isEqualTo(CheckStatus.AVAILABLE);
+            assertThat(requests).containsExactly("/start", "/start", "/internal");
+        } finally {
+            server.stop(0);
+        }
+    }
 }

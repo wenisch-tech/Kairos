@@ -89,6 +89,8 @@ The dashboard uses Kairos-specific metrics for resource health, check latency, a
 
 ## Kairos Metrics
 
+The scrape endpoint is public when public access is enabled. Resources that anonymous visitors cannot see (groups with visibility `AUTHENTICATED` or `HIDDEN`) are therefore exported with `resource_name="redacted-<id>"`. If only trusted systems can reach the endpoint and you want the real names, set `kairos.metrics.redact-non-public-names=false` (environment variable `KAIROS_METRICS_REDACTNONPUBLICNAMES`). A visibility change is applied to the labels within about 30 seconds.
+
 | Metric | Type | Labels | Meaning |
 |--------|------|--------|---------|
 | `kairos_resource_status` | Gauge | `resource_name`, `resource_type` | Current resource status: `1` available, `0` not available, `-1` unknown |

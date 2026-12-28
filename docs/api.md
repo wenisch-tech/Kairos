@@ -252,6 +252,8 @@ Add a new resource to monitor.
 
 Invalid option values (for example a status spec such as `abc`, an invalid keyword regex, a timeout of 0 or a restricted header) return `400 Bad Request`.
 
+`requestHeaders` and `requestBody` can carry credentials, so they are accepted here but never returned by any endpoint.
+
 **Response** `200 OK` — the created resource object
 
 **Example**

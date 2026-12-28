@@ -137,12 +137,12 @@ public class ApiController {
             description = "Server-sent event stream for live resource status changes.",
             tags = "Resources")
         @GetMapping(value = "/resources/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public ResponseEntity<SseEmitter> streamResourceUpdates() {
+    public ResponseEntity<SseEmitter> streamResourceUpdates(Authentication authentication) {
         HttpHeaders headers = new HttpHeaders();
         headers.setCacheControl(CacheControl.noStore().mustRevalidate());
         headers.add(HttpHeaders.PRAGMA, "no-cache");
         headers.add("X-Accel-Buffering", "no");
-        return ResponseEntity.ok().headers(headers).body(resourceStatusStreamService.subscribe());
+        return ResponseEntity.ok().headers(headers).body(resourceStatusStreamService.subscribe(isAuthenticated(authentication)));
     }
 
         @Operation(summary = "Get status update snapshot",
@@ -152,9 +152,10 @@ public class ApiController {
     public ResponseEntity<List<ResourceStatusUpdateDTO>> getResourceStatusUpdates(
                 @RequestParam(name = "hours", defaultValue = "24") int hours,
                 @RequestParam(name = "minutes", required = false) Integer minutes,
-                @RequestParam(name = "includeTimeline", defaultValue = "true") boolean includeTimeline) {
+                @RequestParam(name = "includeTimeline", defaultValue = "true") boolean includeTimeline,
+                Authentication authentication) {
             return ResponseEntity.ok(resourceStatusStreamService.getSnapshotForMinutes(
-                    resolveRangeMinutes(minutes, hours), includeTimeline));
+                    resolveRangeMinutes(minutes, hours), includeTimeline, isAuthenticated(authentication)));
     }
 
         @Operation(summary = "Get resource status update",

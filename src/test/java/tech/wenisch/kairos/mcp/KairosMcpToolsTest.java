@@ -62,6 +62,13 @@ class KairosMcpToolsTest {
                 .thenAnswer(invocation -> invocation.getArgument(0).toString() + "Z");
         tools = new KairosMcpTools(resourceService, checkResultRepository, announcementService,
                 outageService, checkAuditService, checkExecutorService, instantCheckService, applicationTimeService);
+        org.mockito.Mockito.lenient().when(instantCheckService.isTargetAllowed(anyString())).thenReturn(true);
+        signIn("admin@kairos.local", "ROLE_ADMIN");
+    }
+
+    private void signIn(String name, String authority) {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                name, null, List.of(new SimpleGrantedAuthority(authority))));
     }
 
     @AfterEach
@@ -81,6 +88,43 @@ class KairosMcpToolsTest {
                 .isInstanceOf(AccessDeniedException.class)
                 .hasMessageContaining("CHECK_EXECUTE");
         org.mockito.Mockito.verifyNoInteractions(checkExecutorService);
+    }
+
+    @Test
+    void signedInUsersWithoutAdminRoleCannotChangeAnything() {
+        signIn("user@kairos.local", "ROLE_USER");
+
+        assertEveryChangingToolIsDenied();
+    }
+
+    @Test
+    void changingToolsFailClosedWithoutAuthentication() {
+        SecurityContextHolder.clearContext();
+
+        assertEveryChangingToolIsDenied();
+    }
+
+    private void assertEveryChangingToolIsDenied() {
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call : List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                () -> tools.triggerCheck(1L),
+                () -> tools.runInstantCheck("https://example.com", "HTTP", null),
+                () -> tools.createResource("x", "HTTP", "https://example.com", false),
+                () -> tools.deleteResource(1L),
+                () -> tools.createAnnouncement("PROBLEM", "content", null),
+                () -> tools.deleteAnnouncement(1L))) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
+        }
+        org.mockito.Mockito.verifyNoInteractions(resourceService, announcementService, checkExecutorService, instantCheckService);
+    }
+
+    @Test
+    void runInstantCheckRefusesTargetsOutsideTheDomainRules() {
+        when(instantCheckService.isTargetAllowed("http://10.0.0.1/")).thenReturn(false);
+
+        assertThat(tools.runInstantCheck("http://10.0.0.1/", "HTTP", null)).containsEntry("status", "ERROR");
+
+        org.mockito.Mockito.verify(instantCheckService, org.mockito.Mockito.never())
+                .runInstantCheck(any(), anyString(), org.mockito.ArgumentMatchers.anyBoolean(), org.mockito.ArgumentMatchers.anyBoolean());
     }
 
     // ── listResources ──────────────────────────────────────────────────────────

@@ -5,8 +5,10 @@ import org.springframework.stereotype.Service;
 import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.entity.ResourceGroup;
 import tech.wenisch.kairos.entity.ResourceGroupVisibility;
+import tech.wenisch.kairos.repository.MonitoredResourceRepository;
 import tech.wenisch.kairos.repository.ResourceGroupRepository;
 
+import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -32,6 +34,7 @@ public class ResourceGroupService {
     public static final String PATH_SEPARATOR = " / ";
 
     private final ResourceGroupRepository resourceGroupRepository;
+    private final MonitoredResourceRepository resourceRepository;
 
     /** A group together with its position in the hierarchy. */
     public record GroupNode(ResourceGroup group, int depth, String path, List<GroupNode> children) {
@@ -222,6 +225,24 @@ public class ResourceGroupService {
             return true;
         }
         return resource.getGroups().stream().anyMatch(group -> isVisible(group, authenticated));
+    }
+
+    /**
+     * Who may see the resource with this id. For callers outside a request, where the lazy group list of a
+     * detached entity cannot be read. Unknown resources count as hidden.
+     */
+    @Transactional(readOnly = true)
+    public ResourceGroupVisibility resourceVisibility(Long resourceId) {
+        return resourceRepository.findById(resourceId)
+                .map(resource -> {
+                    if (isVisible(resource, false)) {
+                        return ResourceGroupVisibility.PUBLIC;
+                    }
+                    return isVisible(resource, true)
+                            ? ResourceGroupVisibility.AUTHENTICATED
+                            : ResourceGroupVisibility.HIDDEN;
+                })
+                .orElse(ResourceGroupVisibility.HIDDEN);
     }
 
     private static boolean allows(ResourceGroupVisibility visibility, boolean authenticated) {

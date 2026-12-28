@@ -9,12 +9,7 @@ import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.entity.ResourceTypeConfig;
 import tech.wenisch.kairos.repository.ResourceTypeConfigRepository;
 
-import java.net.URI;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -54,22 +49,12 @@ public class InstantCheckService {
 
     public boolean isTargetAllowed(String target, String allowedDomainPatterns) {
         List<String> patterns = parseAllowedPatterns(allowedDomainPatterns);
-        if (patterns.isEmpty()) {
-            return false;
-        }
+        return !patterns.isEmpty() && TargetAllowList.allows(target, patterns);
+    }
 
-        Set<String> candidates = buildTargetCandidates(target);
-        for (String pattern : patterns) {
-            if ("*".equals(pattern)) {
-                return true;
-            }
-            for (String candidate : candidates) {
-                if (matchesPattern(candidate, pattern)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+    /** Checks the target against the currently configured domain rules. */
+    public boolean isTargetAllowed(String target) {
+        return isTargetAllowed(target, getSettings().allowedDomains());
     }
 
     public InstantCheckExecutionResult runInstantCheck(ResourceType resourceType,
@@ -96,7 +81,10 @@ public class InstantCheckService {
                     .latencyMs(0L)
                     .build();
         }
-        return httpCheckService.probe(target, skipTls, useStoredAuth);
+        // A redirect must not lead to a target the domain rules would have refused.
+        String allowedDomains = getSettings().allowedDomains();
+        return httpCheckService.probe(target, skipTls, useStoredAuth,
+                redirect -> isTargetAllowed(redirect.toString(), allowedDomains));
     }
 
     private boolean isAuthenticated(Authentication authentication) {
@@ -117,59 +105,6 @@ public class InstantCheckService {
                 .toList();
 
         return patterns.isEmpty() ? List.of("*") : patterns;
-    }
-
-    private Set<String> buildTargetCandidates(String target) {
-        String raw = target == null ? "" : target.trim();
-        Set<String> candidates = new LinkedHashSet<>();
-        if (raw.isBlank()) {
-            return candidates;
-        }
-
-        candidates.add(raw);
-
-        int slashIdx = raw.indexOf('/');
-        if (slashIdx > 0) {
-            candidates.add(raw.substring(0, slashIdx));
-        }
-
-        try {
-            URI uri = URI.create(raw);
-            String host = uri.getHost();
-            if (host != null && !host.isBlank()) {
-                String normalizedHost = host.toLowerCase(Locale.ROOT);
-                String path = uri.getPath();
-                if (path == null || path.isBlank()) {
-                    path = "/";
-                }
-
-                candidates.add(normalizedHost);
-                candidates.add(normalizedHost + path);
-
-                if (uri.getScheme() != null && !uri.getScheme().isBlank()) {
-                    String schemeHost = uri.getScheme().toLowerCase(Locale.ROOT) + "://" + normalizedHost;
-                    candidates.add(schemeHost);
-                    candidates.add(schemeHost + path);
-                }
-            }
-        } catch (Exception ignored) {
-            // Keep raw candidates for non-URL targets (for example Docker image references).
-        }
-
-        return candidates;
-    }
-
-    private boolean matchesPattern(String target, String pattern) {
-        if (target == null || pattern == null) {
-            return false;
-        }
-
-        String regex = Pattern.quote(pattern).replace("*", "\\E.*\\Q");
-        try {
-            return target.matches(regex);
-        } catch (Exception ignored) {
-            return false;
-        }
     }
 
     public record InstantCheckSettings(

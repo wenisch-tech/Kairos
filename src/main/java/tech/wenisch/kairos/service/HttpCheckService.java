@@ -43,11 +43,16 @@ import java.security.cert.X509Certificate;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class HttpCheckService {
+
+    private static final int MAX_PROBE_REDIRECTS = 5;
+    private static final Set<Integer> REDIRECT_STATUS_CODES = Set.of(301, 302, 303, 307, 308);
 
     private final CheckResultRepository checkResultRepository;
     private final AuthService authService;
@@ -60,26 +65,49 @@ public class HttpCheckService {
     private final CertificateInspectionService certificateInspectionService;
     private final FaviconService faviconService;
 
-    public InstantCheckExecutionResult probe(String target, boolean skipTls, boolean useStoredAuth) {
+    /**
+     * One-off check of a URL. Redirects are followed one hop at a time, and only to targets that
+     * {@code redirectAllowed} accepts.
+     */
+    public InstantCheckExecutionResult probe(String target, boolean skipTls, boolean useStoredAuth,
+                                             Predicate<URI> redirectAllowed) {
         String url = target == null ? "" : target.trim();
         long checkStartedNanos = System.nanoTime();
         try {
             URI uri = URI.create(url);
-            HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
-                    .uri(uri)
-                    .timeout(Duration.ofSeconds(15))
-                    .GET();
+            HttpResponse<String> response;
+            for (int redirects = 0; ; redirects++) {
+                HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
+                        .uri(uri)
+                        .timeout(Duration.ofSeconds(15))
+                        .GET();
 
-            if (useStoredAuth) {
-                authService.findMatchingAuth(url, "HTTP").ifPresent(auth -> {
-                    String credentials = auth.getUsername() + ":" + auth.getPassword();
-                    String encoded = Base64.getEncoder().encodeToString(credentials.getBytes());
-                    requestBuilder.header("Authorization", "Basic " + encoded);
-                });
+                if (useStoredAuth) {
+                    authService.findMatchingAuth(uri.toString(), "HTTP").ifPresent(auth -> {
+                        String credentials = auth.getUsername() + ":" + auth.getPassword();
+                        String encoded = Base64.getEncoder().encodeToString(credentials.getBytes());
+                        requestBuilder.header("Authorization", "Basic " + encoded);
+                    });
+                }
+
+                response = getHttpClient(uri.toString(), skipTls)
+                        .send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
+
+                URI next = redirectTarget(uri, response);
+                if (next == null || redirects == MAX_PROBE_REDIRECTS) {
+                    break;
+                }
+                if (!redirectAllowed.test(next)) {
+                    return InstantCheckExecutionResult.builder()
+                            .status(CheckStatus.NOT_AVAILABLE)
+                            .message("HTTP " + response.statusCode()
+                                    + " redirects to a target outside the allowed domain rules")
+                            .errorCode(String.valueOf(response.statusCode()))
+                            .latencyMs(elapsedMillis(checkStartedNanos))
+                            .build();
+                }
+                uri = next;
             }
-
-                HttpResponse<String> response = getHttpClient(url, skipTls)
-                    .send(requestBuilder.build(), HttpResponse.BodyHandlers.ofString());
             int statusCode = response.statusCode();
 
             CheckStatus status = statusCode >= 200 && statusCode < 300
@@ -262,8 +290,21 @@ public class HttpCheckService {
         return false;
     }
 
+    /** The next hop of a redirect response, or {@code null}. Like the JDK, never downgrades https to http. */
+    private static URI redirectTarget(URI from, HttpResponse<?> response) {
+        if (!REDIRECT_STATUS_CODES.contains(response.statusCode())) {
+            return null;
+        }
+        return response.headers().firstValue("Location")
+                .map(from::resolve)
+                .filter(next -> "https".equalsIgnoreCase(next.getScheme())
+                        || ("http".equalsIgnoreCase(next.getScheme()) && "http".equalsIgnoreCase(from.getScheme())))
+                .orElse(null);
+    }
+
+    /** Client of a one-off check, which follows redirects itself. */
     HttpClient getHttpClient(String target, boolean skipTls) {
-        return newClientBuilder(target, skipTls).build();
+        return newClientBuilder(target, skipTls).followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
     /** Client settings of a check: proxy, trusted certificates and skipTLS. */

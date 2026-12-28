@@ -31,7 +31,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import tech.wenisch.kairos.KairosApplication;
 import tech.wenisch.kairos.entity.MonitoredResource;
+import tech.wenisch.kairos.entity.ResourceType;
 import tech.wenisch.kairos.service.ResourceStatusStreamService;
+import tech.wenisch.kairos.service.ResourceService;
 
 /**
  * Two complete Kairos replicas against one PostgreSQL and one Valkey: leader election and failover, shared
@@ -178,12 +180,18 @@ class HighAvailabilityIntegrationTest {
         });
         await().atMost(Duration.ofSeconds(10)).until(() -> lines.contains("event:connected"));
 
-        replicaA.getBean(ResourceStatusStreamService.class)
-                .publishResourceChecking(MonitoredResource.builder().id(4242L).build());
+        // Events are only delivered for resources the browser may see, so the resource has to exist.
+        MonitoredResource resource = replicaA.getBean(ResourceService.class).save(MonitoredResource.builder()
+                .name("live-update")
+                .resourceType(ResourceType.HTTP)
+                .target("http://localhost:1/")
+                .active(false)
+                .build());
+        replicaA.getBean(ResourceStatusStreamService.class).publishResourceChecking(resource);
 
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             assertThat(lines).contains("event:resource-checking");
-            assertThat(lines).anyMatch(line -> line.startsWith("data:") && line.contains("4242"));
+            assertThat(lines).anyMatch(line -> line.startsWith("data:") && line.contains("\"resourceId\":" + resource.getId()));
         });
         reader.cancel(true);
     }

@@ -99,9 +99,12 @@ public class MonitoredResource {
     private boolean invertKeyword = false;
 
     /** Extra request headers, one "Name: value" per line. */
+    /** May carry credentials, so it is accepted from JSON but never written back to it. */
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(columnDefinition = "TEXT")
     private String requestHeaders;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(columnDefinition = "TEXT")
     private String requestBody;
 

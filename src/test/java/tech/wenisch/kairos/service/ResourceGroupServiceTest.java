@@ -28,7 +28,8 @@ class ResourceGroupServiceTest {
 
     @BeforeEach
     void setUp() {
-        resourceGroupService = new ResourceGroupService(resourceGroupRepository);
+        resourceGroupService = new ResourceGroupService(resourceGroupRepository,
+                org.mockito.Mockito.mock(tech.wenisch.kairos.repository.MonitoredResourceRepository.class));
     }
 
     @Test
