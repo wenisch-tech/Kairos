@@ -60,7 +60,7 @@ public class InstantCheckController {
 
         String triggeredBy = authentication != null && !(authentication instanceof AnonymousAuthenticationToken)
                 ? authentication.getName() : "Anonymous";
-        checkAuditService.record("Instant Check", null, normalizedTarget, triggeredBy, result.status().name());
+        checkAuditService.recordInstantCheck(normalizedTarget, triggeredBy, result.status().name());
 
         String outcome = result.status() == CheckStatus.AVAILABLE ? "ok" : "error";
         return ResponseEntity.ok(new InstantCheckResponse(

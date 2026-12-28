@@ -47,6 +47,8 @@ The tool catalog remains visible after connection. If a key lacks a tool's opera
 
 Tools that run checks or change something (`triggerCheck`, `runInstantCheck`, `createResource`, `deleteResource`, `createAnnouncement`, `deleteAnnouncement`) are also available to a signed-in administrator session. Sessions of other users are refused.
 
+Read tools are available to every signed-in user and to API keys with `STATUS_READ`. `getCheckAuditLog` is the exception: it needs an administrator session or `STATUS_READ`. As in the REST API, resources in hidden groups are never returned, not even to administrators.
+
 ---
 
 ## Available Tools

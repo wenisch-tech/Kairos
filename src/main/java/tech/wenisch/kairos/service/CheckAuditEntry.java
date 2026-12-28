@@ -8,5 +8,7 @@ public record CheckAuditEntry(
         String resourceName,
         String target,
         String triggeredBy,
-        String result
+        String result,
+        /** The checked resource; {@code null} for instant checks. */
+        Long resourceId
 ) {}

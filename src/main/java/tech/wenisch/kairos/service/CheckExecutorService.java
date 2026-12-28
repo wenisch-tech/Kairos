@@ -364,7 +364,7 @@ public class CheckExecutorService {
             if (maintenance.isPresent()) {
                 // No probe during maintenance: record a placeholder so no outage opens and uptime is unaffected.
                 maintenanceWindowService.recordMaintenanceCheck(resource, maintenance.get());
-                checkAuditService.record(kind, resource.getName(), resource.getTarget(), triggeredBy,
+                checkAuditService.record(kind, resource, triggeredBy,
                         MaintenanceWindowService.MAINTENANCE_ERROR_CODE);
                 return;
             }
@@ -372,24 +372,24 @@ public class CheckExecutorService {
                 publishCheckingState(resource);
                 tech.wenisch.kairos.entity.CheckResult cr = httpCheckService.check(resource);
                 String result = cr != null && cr.getStatus() != null ? cr.getStatus().name() : "UNKNOWN";
-                checkAuditService.record(kind, resource.getName(), resource.getTarget(), triggeredBy, result);
+                checkAuditService.record(kind, resource, triggeredBy, result);
             } else if (type == ResourceType.DOCKER) {
                 publishCheckingState(resource);
                 tech.wenisch.kairos.entity.CheckResult cr = dockerCheckService.check(resource);
                 String result = cr != null && cr.getStatus() != null ? cr.getStatus().name() : "UNKNOWN";
-                checkAuditService.record(kind, resource.getName(), resource.getTarget(), triggeredBy, result);
+                checkAuditService.record(kind, resource, triggeredBy, result);
             } else if (type == ResourceType.TCP) {
                 publishCheckingState(resource);
                 tech.wenisch.kairos.entity.CheckResult cr = tcpCheckService.check(resource);
                 String result = cr != null && cr.getStatus() != null ? cr.getStatus().name() : "UNKNOWN";
-                checkAuditService.record(kind, resource.getName(), resource.getTarget(), triggeredBy, result);
+                checkAuditService.record(kind, resource, triggeredBy, result);
             } else if (type == ResourceType.PING || type == ResourceType.DNS || type == ResourceType.HEARTBEAT) {
                 publishCheckingState(resource);
                 tech.wenisch.kairos.entity.CheckResult cr = type == ResourceType.PING ? pingCheckService.check(resource)
                         : type == ResourceType.DNS ? dnsCheckService.check(resource)
                         : heartbeatService.check(resource);
                 String result = cr != null && cr.getStatus() != null ? cr.getStatus().name() : "UNKNOWN";
-                checkAuditService.record(kind, resource.getName(), resource.getTarget(), triggeredBy, result);
+                checkAuditService.record(kind, resource, triggeredBy, result);
             }
         } catch (Exception e) {
             log.error("Error checking resource {}: {}", resource.getName(), e.getMessage(), e);

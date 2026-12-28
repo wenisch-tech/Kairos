@@ -1,6 +1,7 @@
 package tech.wenisch.kairos.mcp;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,7 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.data.domain.Page;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -31,11 +33,15 @@ import tech.wenisch.kairos.service.CheckAuditService;
 import tech.wenisch.kairos.service.CheckExecutorService;
 import tech.wenisch.kairos.service.InstantCheckService;
 import tech.wenisch.kairos.service.OutageService;
+import tech.wenisch.kairos.service.ResourceGroupService;
 import tech.wenisch.kairos.service.ResourceService;
 
 /**
  * MCP tool definitions for Kairos. Each {@code @Tool}-annotated method is exposed
  * as an MCP tool that AI assistants can call.
+ * <p>
+ * The read tools show what the REST API shows a signed-in caller: resources in hidden groups are
+ * left out, and asking for one by id gives the same answer as asking for one that does not exist.
  */
 @Component
 @RequiredArgsConstructor
@@ -51,13 +57,15 @@ public class KairosMcpTools {
     private final CheckExecutorService checkExecutorService;
     private final InstantCheckService instantCheckService;
     private final ApplicationTimeService applicationTimeService;
+    private final ResourceGroupService resourceGroupService;
 
     @Tool(description = "List all active monitored resources with their current status. "
             + "Returns id, name, type (HTTP or DOCKER), target URL/image, and current check status "
             + "(AVAILABLE, NOT_AVAILABLE, or UNKNOWN) along with the last checked timestamp.")
     public List<Map<String, Object>> listResources() {
-        requirePermission(ApiKeyPermission.STATUS_READ);
+        requireReadAccess();
         return resourceService.findAllActive().stream()
+                .filter(this::isVisible)
                 .map(r -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", r.getId());
@@ -80,8 +88,8 @@ public class KairosMcpTools {
             + "last check message, error code, and latency in milliseconds.")
     public Map<String, Object> getResource(
             @ToolParam(description = "The numeric ID of the resource") Long id) {
-        requirePermission(ApiKeyPermission.STATUS_READ);
-        Optional<MonitoredResource> opt = resourceService.findById(id);
+        requireReadAccess();
+        Optional<MonitoredResource> opt = findVisible(id);
         if (opt.isEmpty()) {
             return Map.of("error", "Resource not found with id: " + id);
         }
@@ -132,8 +140,8 @@ public class KairosMcpTools {
             @ToolParam(description = "0-based page number (default 0)", required = false) Integer page,
             @ToolParam(description = "Number of entries per page, max 200 (default 50)", required = false) Integer pageSize,
             @ToolParam(description = "Optional status filter: AVAILABLE, NOT_AVAILABLE, or UNKNOWN", required = false) String status) {
-        requirePermission(ApiKeyPermission.STATUS_READ);
-        Optional<MonitoredResource> opt = resourceService.findById(resourceId);
+        requireReadAccess();
+        Optional<MonitoredResource> opt = findVisible(resourceId);
         if (opt.isEmpty()) {
             return Map.of("error", "Resource not found with id: " + resourceId);
         }
@@ -174,7 +182,7 @@ public class KairosMcpTools {
             + "Returns id, kind (INFORMATION/WARNING/PROBLEM), HTML content, active flag, "
             + "and optional expiry timestamp.")
     public List<Map<String, Object>> listAnnouncements() {
-        requirePermission(ApiKeyPermission.STATUS_READ);
+        requireReadAccess();
         return announcementService.findAllActiveForPublicView().stream()
                 .map(a -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -194,9 +202,10 @@ public class KairosMcpTools {
             + "Each entry includes id, resourceId, resourceName, startDate, endDate, and active flag.")
     public List<Map<String, Object>> listOutages(
             @ToolParam(description = "If true, return only currently active (ongoing) outages; if false, return all") boolean activeOnly) {
-        requirePermission(ApiKeyPermission.STATUS_READ);
+        requireReadAccess();
         return outageService.findAllForApi().stream()
                 .filter(o -> !activeOnly || o.isActive())
+                .filter(o -> o.getResource() == null || isVisible(o.getResource()))
                 .map(o -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("id", o.getId());
@@ -216,8 +225,14 @@ public class KairosMcpTools {
             + "Each entry includes timestamp, kind (Scheduled / Check Now / Instant Check), "
             + "resource name, target, who triggered it, and the result (AVAILABLE/NOT_AVAILABLE/UNKNOWN).")
     public List<Map<String, Object>> getCheckAuditLog() {
+        // Names who ran which check, which the web UI only shows to administrators.
         requirePermission(ApiKeyPermission.STATUS_READ);
+        Map<Long, Boolean> visibleById = new HashMap<>();
         return checkAuditService.getEntries().stream()
+                // An entry with a name but no id predates the id and cannot be attributed, so it is left out.
+                .filter(e -> e.resourceId() == null
+                        ? e.resourceName() == null
+                        : visibleById.computeIfAbsent(e.resourceId(), id -> findVisible(id).isPresent()))
                 .map(e -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("timestamp", isoUtc(e.timestamp()));
@@ -253,7 +268,7 @@ public class KairosMcpTools {
             tech.wenisch.kairos.dto.InstantCheckExecutionResult result =
                     instantCheckService.runInstantCheck(type, target, skip, false);
             String statusName = result.status() != null ? result.status().name() : "UNKNOWN";
-            checkAuditService.record("Instant Check", null, target, "MCP", statusName);
+            checkAuditService.recordInstantCheck(target, "MCP", statusName);
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("target", target);
             m.put("skipTls", skip);
@@ -374,6 +389,30 @@ public class KairosMcpTools {
 
     private String isoUtc(LocalDateTime timestamp) {
         return timestamp == null ? null : applicationTimeService.formatIsoUtc(timestamp);
+    }
+
+    private boolean isVisible(MonitoredResource resource) {
+        // Every caller that gets this far is authenticated.
+        return resourceGroupService.isVisible(resource, true);
+    }
+
+    private Optional<MonitoredResource> findVisible(Long id) {
+        return resourceService.findById(id).filter(this::isVisible);
+    }
+
+    /** Reading follows the REST API: any signed-in person, or an API key with STATUS_READ. */
+    private void requireReadAccess() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        boolean allowed = authentication != null
+                && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken)
+                && (authentication.getAuthorities().stream()
+                        .noneMatch(authority -> "ROLE_API_KEY".equals(authority.getAuthority()))
+                    || authentication.getAuthorities().stream()
+                        .anyMatch(authority -> ApiKeyPermission.STATUS_READ.authority().equals(authority.getAuthority())));
+        if (!allowed) {
+            throw new AccessDeniedException("Requires a signed-in user or an API key with permission STATUS_READ");
+        }
     }
 
     /**

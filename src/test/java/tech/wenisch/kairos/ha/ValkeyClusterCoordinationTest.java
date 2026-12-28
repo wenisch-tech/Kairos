@@ -143,7 +143,7 @@ class ValkeyClusterCoordinationTest {
 
         for (int i = 0; i < 5; i++) {
             replicaA.add(new CheckAuditEntry(LocalDateTime.of(2026, 1, 1, 12, i), "Scheduled", "res-" + i,
-                    "http://x", "System", "UP"), 3);
+                    "http://x", "System", "UP", (long) i), 3);
         }
 
         List<CheckAuditEntry> seenByB = replicaB.latest(3);

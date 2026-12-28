@@ -52,6 +52,7 @@ class KairosMcpToolsTest {
     @Mock private CheckExecutorService checkExecutorService;
     @Mock private InstantCheckService instantCheckService;
     @Mock private ApplicationTimeService applicationTimeService;
+    @Mock private tech.wenisch.kairos.service.ResourceGroupService resourceGroupService;
 
     private KairosMcpTools tools;
 
@@ -61,7 +62,10 @@ class KairosMcpToolsTest {
         org.mockito.Mockito.lenient().when(applicationTimeService.formatIsoUtc(any(LocalDateTime.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0).toString() + "Z");
         tools = new KairosMcpTools(resourceService, checkResultRepository, announcementService,
-                outageService, checkAuditService, checkExecutorService, instantCheckService, applicationTimeService);
+                outageService, checkAuditService, checkExecutorService, instantCheckService, applicationTimeService,
+                resourceGroupService);
+        org.mockito.Mockito.lenient().when(resourceGroupService.isVisible(any(MonitoredResource.class), eq(true)))
+                .thenReturn(true);
         org.mockito.Mockito.lenient().when(instantCheckService.isTargetAllowed(anyString())).thenReturn(true);
         signIn("admin@kairos.local", "ROLE_ADMIN");
     }
@@ -115,6 +119,39 @@ class KairosMcpToolsTest {
             org.assertj.core.api.Assertions.assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
         }
         org.mockito.Mockito.verifyNoInteractions(resourceService, announcementService, checkExecutorService, instantCheckService);
+    }
+
+    @Test
+    void signedInUsersCanReadButNotSeeTheAuditLog() {
+        signIn("user@kairos.local", "ROLE_USER");
+
+        assertThat(tools.listResources()).isEmpty();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> tools.getCheckAuditLog())
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void readToolsNeedStatusReadOrASignedInUser() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+                "api-key:connect-only", null, List.of(new SimpleGrantedAuthority("ROLE_API_KEY"),
+                        new SimpleGrantedAuthority(ApiKeyPermission.MCP_ACCESS.authority()))));
+        assertEveryReadToolIsDenied();
+
+        SecurityContextHolder.clearContext();
+        assertEveryReadToolIsDenied();
+    }
+
+    private void assertEveryReadToolIsDenied() {
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call : List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                () -> tools.listResources(),
+                () -> tools.getResource(1L),
+                () -> tools.getCheckHistory(1L, null, null, null),
+                () -> tools.listAnnouncements(),
+                () -> tools.listOutages(false),
+                () -> tools.getCheckAuditLog())) {
+            org.assertj.core.api.Assertions.assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
+        }
+        org.mockito.Mockito.verifyNoInteractions(resourceService, announcementService, outageService, checkAuditService);
     }
 
     @Test
@@ -331,8 +368,9 @@ class KairosMcpToolsTest {
     @Test
     void getCheckAuditLogReturnsMappedEntries() {
         CheckAuditEntry entry = new CheckAuditEntry(
-                LocalDateTime.now(), "Scheduled", "MyService", "https://example.com", "System", "AVAILABLE");
+                LocalDateTime.now(), "Scheduled", "MyService", "https://example.com", "System", "AVAILABLE", 1L);
         when(checkAuditService.getEntries()).thenReturn(List.of(entry));
+        when(resourceService.findById(1L)).thenReturn(Optional.of(MonitoredResource.builder().id(1L).build()));
 
         List<Map<String, Object>> result = tools.getCheckAuditLog();
         assertThat(result).hasSize(1);
@@ -360,7 +398,7 @@ class KairosMcpToolsTest {
         Map<String, Object> result = tools.runInstantCheck("https://example.com", "HTTP", null);
         assertThat(result).containsEntry("status", "AVAILABLE").containsEntry("latencyMs", 100L)
                 .containsEntry("skipTls", true);
-        verify(checkAuditService).record("Instant Check", null, "https://example.com", "MCP", "AVAILABLE");
+        verify(checkAuditService).recordInstantCheck("https://example.com", "MCP", "AVAILABLE");
     }
 
     @Test

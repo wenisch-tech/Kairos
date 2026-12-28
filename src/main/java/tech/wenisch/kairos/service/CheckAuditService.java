@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import lombok.extern.slf4j.Slf4j;
+import tech.wenisch.kairos.entity.MonitoredResource;
 import tech.wenisch.kairos.ha.ValkeyCheckAuditStore;
 
 /**
@@ -42,14 +43,26 @@ public class CheckAuditService {
         this.sharedStore = sharedStore;
     }
 
-    public void record(String kind, String resourceName, String target, String triggeredBy, String result) {
+    /** Records the check of a monitored resource. */
+    public void record(String kind, MonitoredResource resource, String triggeredBy, String result) {
+        record(kind, resource.getId(), resource.getName(), resource.getTarget(), triggeredBy, result);
+    }
+
+    /** Records a check of an ad-hoc target that belongs to no resource. */
+    public void recordInstantCheck(String target, String triggeredBy, String result) {
+        record("Instant Check", null, null, target, triggeredBy, result);
+    }
+
+    private void record(String kind, Long resourceId, String resourceName, String target, String triggeredBy,
+                        String result) {
         CheckAuditEntry entry = new CheckAuditEntry(
                 applicationTimeService.now(),
                 kind,
                 resourceName,
                 target,
                 triggeredBy == null || triggeredBy.isBlank() ? "Anonymous" : triggeredBy,
-                result != null ? result : "—"
+                result != null ? result : "—",
+                resourceId
         );
         recordLocally(entry);
         if (sharedStore != null) {
