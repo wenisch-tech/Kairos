@@ -1,5 +1,19 @@
 # Changelog
 
+## v2.31.1 - 2026-12-28
+
+### [2.31.1](https://github.com/wenisch-tech/Kairos/compare/v2.31.0...v2.31.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* several minor security improvements ([ccc939a](https://github.com/wenisch-tech/Kairos/commit/ccc939a3ace8e5b74453f49ca8d77881c7f175c3))
+
+
+
+Docker image: ghcr.io/wenisch-tech/kairos:2.31.1
+
+
 ## v2.31.0 - 2026-12-24
 
 ## [2.31.0](https://github.com/wenisch-tech/Kairos/compare/v2.30.2...v2.31.0) (2026-12-24)
