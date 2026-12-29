@@ -22,6 +22,11 @@ import db.migration.V46__allow_more_notification_provider_types;
 import db.migration.V50__restore_trusted_certificate_pem;
 import db.migration.V4__backfill_outages_from_history;
 import db.migration.V6__add_check_history_retention_config;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
+import javax.sql.DataSource;
+import org.flywaydb.core.api.FlywayException;
 import org.springframework.boot.flyway.autoconfigure.FlywayConfigurationCustomizer;
 import org.springframework.boot.flyway.autoconfigure.FlywayMigrationStrategy;
 import org.springframework.context.annotation.Bean;
@@ -29,6 +34,9 @@ import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
 public class FlywayMigrationConfig {
+
+    // PostgreSQL advisory lock key ("Kairos" in ASCII). It only has to differ from the keys Flyway uses itself.
+    private static final long STARTUP_MIGRATION_LOCK = 0x4B6169726F73L;
 
     @Bean
     FlywayConfigurationCustomizer kairosFlywayJavaMigrations() {
@@ -61,9 +69,31 @@ public class FlywayMigrationConfig {
     // V37 was edited (CLOB -> TEXT) after release; repair realigns the checksum on databases that already applied it.
     @Bean
     FlywayMigrationStrategy kairosFlywayRepairThenMigrate() {
-        return flyway -> {
+        return flyway -> oneReplicaAtATime(flyway.getConfiguration().getDataSource(), () -> {
             flyway.repair();
             flyway.migrate();
-        };
+        });
+    }
+
+    // Flyway's own locking does not cover the check-then-baseline step, so replicas that start together on an
+    // empty PostgreSQL database could fail with "schema history table already exists, and is empty".
+    private static void oneReplicaAtATime(DataSource dataSource, Runnable migration) {
+        try (Connection connection = dataSource.getConnection()) {
+            if (!"PostgreSQL".equals(connection.getMetaData().getDatabaseProductName())) {
+                migration.run();
+                return;
+            }
+            try (Statement statement = connection.createStatement()) {
+                statement.execute("SELECT pg_advisory_lock(" + STARTUP_MIGRATION_LOCK + ")");
+                try {
+                    migration.run();
+                } finally {
+                    // The connection goes back to the pool, so closing it would not release the lock.
+                    statement.execute("SELECT pg_advisory_unlock(" + STARTUP_MIGRATION_LOCK + ")");
+                }
+            }
+        } catch (SQLException e) {
+            throw new FlywayException("Could not lock the database for the startup migration", e);
+        }
     }
 }

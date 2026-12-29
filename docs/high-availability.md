@@ -19,7 +19,7 @@ exactly as before.
 | Live dashboard updates (SSE) | The leader publishes every status change to a Valkey channel; each replica forwards it to its own browsers. |
 | Recent checks list (admin) | Shared through a capped list in Valkey. |
 | Duplicate protection | A manual "Check now" on any replica takes a short per-resource lock, so it never overlaps a scheduled check. Notifications are claimed with a cluster-wide lock in addition to the existing database check. |
-| Startup | Replicas that start together take a lock while they seed default data; Flyway already serialises migrations on PostgreSQL. |
+| Startup | Replicas that start together take turns: a PostgreSQL advisory lock guards the Flyway migration, and another lock guards seeding the default data. |
 
 A replica only believes it is the leader as long as its **own** clock says the last successful renewal is younger
 than the lease. A leader that loses contact with Valkey therefore steps down by itself before another replica can
